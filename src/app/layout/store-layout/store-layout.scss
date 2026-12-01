@@ -1,0 +1,41 @@
+:host { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 50; padding: 10px 14px; color: var(--color-on-ink); background: var(--color-ink); text-decoration: none; }
+.skip-link:focus { top: 12px; }
+
+.site-header { position: sticky; top: 0; z-index: 20; background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.header-inner {
+  max-width: var(--content-max); height: var(--header-height); margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+
+.header-actions { display: flex; align-items: center; gap: clamp(8px, 2vw, 20px); min-width: 0; }
+.header-link {
+  min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 4px; border: 0;
+  color: var(--color-ink); background: transparent; font-size: 13px; font-weight: 500; letter-spacing: 0.04em;
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.header-link:hover { color: var(--color-accent-strong); }
+.header-link svg { width: 20px; flex: 0 0 20px; fill: currentColor; }
+.account-link span { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+
+.site-main { flex: 1; width: 100%; outline: none; }
+.page-alert { max-width: var(--content-max); margin: 16px auto 0; }
+
+.site-footer { margin-top: 48px; border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.footer-inner {
+  max-width: var(--content-max); margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+}
+.footer-inner nav { display: flex; flex-wrap: wrap; gap: 20px; }
+.footer-inner nav a { color: var(--color-muted); font-size: 13px; text-decoration: none; }
+.footer-inner nav a:hover { color: var(--color-ink); }
+.wordmark.small { font-size: 14px; }
+.copyright { margin: 0; color: var(--color-muted); font-size: 12px; }
+
+/* Phones: icon-only account link keeps the header on one line at 320px. */
+@media (max-width: 599px) {
+  .wordmark { font-size: 16px; letter-spacing: 0.16em; }
+  .account-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .footer-inner { flex-direction: column; align-items: flex-start; }
+}

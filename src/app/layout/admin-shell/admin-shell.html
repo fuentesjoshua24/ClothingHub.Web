@@ -1,0 +1,32 @@
+<div class="shell">
+  <app-sidebar
+    [open]="sidebarOpen()"
+    (closed)="closeSidebarOnMobile()"
+    (logoutRequested)="logout()"
+  />
+
+  <div class="main">
+    <header class="topbar">
+      <app-menu-button [expanded]="sidebarOpen()" (toggled)="toggleSidebar()" />
+      @if (user(); as currentUser) {
+        <div class="profile">
+          <div class="avatar" aria-hidden="true">{{ initials(currentUser.firstName, currentUser.lastName) }}</div>
+          <div class="profile-text">
+            <strong>{{ fullName(currentUser) }}</strong>
+            <small>{{ roleLabel(currentUser.roles) }}</small>
+          </div>
+        </div>
+      }
+    </header>
+
+    <main class="content">
+      @if (sessionError()) {
+        <p class="alert" role="status">{{ sessionError() }}</p>
+      }
+      @if (logoutError()) {
+        <p class="alert" role="alert">{{ logoutError() }}</p>
+      }
+      <router-outlet />
+    </main>
+  </div>
+</div>

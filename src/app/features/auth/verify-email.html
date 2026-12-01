@@ -1,0 +1,22 @@
+<div class="auth-page">
+  <section class="auth-card" aria-labelledby="verify-title">
+    <div class="auth-heading">
+      <p class="eyebrow">Email verification</p>
+      <h1 id="verify-title">Confirm your email</h1>
+    </div>
+    @switch (state()) {
+      @case ('working') {
+        <p role="status">Checking your link…</p>
+      }
+      @case ('done') {
+        <div class="alert alert-success" role="status">{{ message() }}</div>
+      }
+      @case ('failed') {
+        <div class="alert" role="alert">{{ message() }}</div>
+      }
+    }
+    <div class="auth-links">
+      <a routerLink="/">Continue to ClothingHub</a>
+    </div>
+  </section>
+</div>

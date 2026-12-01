@@ -1,0 +1,20 @@
+<section class="hero" aria-labelledby="home-title">
+  <div class="hero-inner">
+    <p class="eyebrow">ClothingHub</p>
+    <h1 id="home-title">Everyday clothing,<br />thoughtfully made.</h1>
+    <p class="lede">Our online store is being set up. The collection will appear here as soon as the catalogue is ready.</p>
+    <div class="hero-actions">
+      @if (user(); as currentUser) {
+        <a class="btn btn-primary" routerLink="/account">Go to my account</a>
+      } @else {
+        <a class="btn btn-primary" routerLink="/login" [queryParams]="{ mode: 'register' }">Create an account</a>
+        <a class="btn btn-secondary" routerLink="/login">Sign in</a>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="notice" aria-labelledby="catalogue-title">
+  <h2 id="catalogue-title">Shop opening soon</h2>
+  <p>No products are listed yet. Create an account now to keep your details ready for checkout.</p>
+</section>

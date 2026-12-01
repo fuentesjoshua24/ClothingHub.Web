@@ -1,0 +1,161 @@
+<header class="page-header">
+  <p class="eyebrow">Administration</p>
+  <h1>Users</h1>
+  <p>Search customers and staff, manage account status, and help with email verification and password resets.</p>
+</header>
+
+<article class="panel">
+  <div class="panel-header">
+    <form class="search" role="search" (submit)="$event.preventDefault(); load(1)">
+      <label class="sr-only" for="user-search">Search by email, name or mobile number</label>
+      <input id="user-search" type="search" [formControl]="search" placeholder="Search by email, name or mobile number" maxlength="254" />
+      <button class="btn btn-secondary" type="submit" [disabled]="loading()">Search</button>
+    </form>
+    <p>{{ totalCount() }} {{ totalCount() === 1 ? 'user' : 'users' }}</p>
+  </div>
+
+  @if (error()) {
+    <p class="alert table-alert" role="alert">{{ error() }}</p>
+  }
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th>
+          <th scope="col">Status</th><th scope="col">Joined</th><th scope="col"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of users(); track user.id) {
+          <tr [class.selected]="selected()?.id === user.id">
+            <td data-label="Name">
+              <span class="person">
+                <strong>{{ fullName(user) }}</strong>
+                @if (user.phoneNumber) { <small>{{ formatPhone(user.phoneNumber) }}</small> }
+              </span>
+            </td>
+            <td data-label="Email">
+              <span class="email">{{ user.email }}
+                @if (!user.emailVerified) { <span class="badge badge-warning">Unverified</span> }
+              </span>
+            </td>
+            <td data-label="Role">{{ roleLabel(user.roles) }}</td>
+            <td data-label="Status">
+              <span class="badge" [class.badge-success]="user.status === 'Active'"
+                [class.badge-warning]="user.status === 'Suspended'"
+                [class.badge-danger]="user.status === 'Banned' || user.status === 'Deactivated'">
+                {{ user.status }}
+              </span>
+              @if (user.suspendedUntil) { <small class="until">until {{ user.suspendedUntil | date: 'mediumDate' }}</small> }
+            </td>
+            <td data-label="Joined">{{ user.createdAt | date: 'mediumDate' }}</td>
+            <td class="actions">
+              @if (user.id === currentUserId()) {
+                <span class="you">You</span>
+              } @else if (canManage(user)) {
+                <button type="button" class="btn btn-secondary btn-sm" [attr.aria-expanded]="selected()?.id === user.id"
+                  aria-controls="user-manage" (click)="select(user)">
+                  {{ selected()?.id === user.id ? 'Close' : 'Manage' }}
+                </button>
+              } @else {
+                <span class="you">Super admin only</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">{{ loading() ? 'Loading…' : 'No users found.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPages() > 1) {
+    <nav class="pager" aria-label="Pagination">
+      <button class="btn btn-secondary btn-sm" type="button" [disabled]="page() <= 1 || loading()" (click)="load(page() - 1)">Previous</button>
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <button class="btn btn-secondary btn-sm" type="button" [disabled]="page() >= totalPages() || loading()" (click)="load(page() + 1)">Next</button>
+    </nav>
+  }
+</article>
+
+@if (selected(); as user) {
+  <article class="panel" id="user-manage" aria-labelledby="manage-title">
+    <div class="panel-header">
+      <div>
+        <h2 id="manage-title">Manage {{ fullName(user) }}</h2>
+        <p>{{ user.email }} · {{ roleLabel(user.roles) }}</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" type="button" (click)="selected.set(null)">Close</button>
+    </div>
+    <div class="panel-body manage">
+      @if (actionError()) {
+        <p class="alert" role="alert">{{ actionError() }}</p>
+      }
+      @if (actionMessage()) {
+        <p class="alert alert-success" role="status">{{ actionMessage() }}</p>
+      }
+
+      <section aria-labelledby="status-title">
+        <h3 id="status-title">Account status</h3>
+        <p class="hint">Suspended, banned and deactivated accounts are signed out immediately and cannot sign in.</p>
+        <div class="row">
+          <div class="form-field">
+            <label for="status">Status</label>
+            <select id="status" [formControl]="statusControl">
+              @for (status of statuses; track status) { <option [value]="status">{{ status }}</option> }
+            </select>
+          </div>
+          @if (statusControl.value === 'Suspended') {
+            <div class="form-field">
+              <label for="suspend-until">Suspended until (end of day)</label>
+              <input id="suspend-until" type="date" [formControl]="suspendUntilControl" />
+            </div>
+          }
+          <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="applyStatus(user)">Apply status</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="email-title">
+        <h3 id="email-title">Email verification</h3>
+        @if (user.emailVerified) {
+          <p class="hint">This email address is verified.</p>
+        } @else {
+          <p class="hint">Use this when you have confirmed the address another way (email delivery is not set up yet).</p>
+          <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="verifyEmail(user)">Mark email as verified</button>
+        }
+      </section>
+
+      <section aria-labelledby="reset-title">
+        <h3 id="reset-title">Password reset link</h3>
+        <p class="hint">Creates a one-time link valid for 1 hour. Share it with the user privately; anyone with the link can set the password.</p>
+        <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="createResetLink(user)">Create reset link</button>
+        @if (resetLink(); as link) {
+          <div class="reset-link">
+            <label class="sr-only" for="reset-link">Reset link</label>
+            <input id="reset-link" type="text" readonly [value]="link.link" (focus)="selectText($event)" />
+            <button class="btn btn-secondary btn-sm" type="button" (click)="copyResetLink()">Copy</button>
+            <small>Expires {{ link.expiresAt | date: 'short' }}</small>
+          </div>
+        }
+      </section>
+
+      @if (isSuperAdmin()) {
+        <section aria-labelledby="roles-title">
+          <h3 id="roles-title">Roles</h3>
+          <p class="hint">Every account is a Customer. Changing roles signs the user out so their new access applies.</p>
+          <div class="row">
+            @for (role of assignableRoles; track role) {
+              <label class="checkbox-field">
+                <input type="checkbox" [checked]="roleSelection().includes(role)"
+                  (change)="onRoleChange(role, $event)" />
+                <span>{{ role === 'SuperAdministrator' ? 'Super administrator' : role }}</span>
+              </label>
+            }
+            <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="saveRoles(user)">Save roles</button>
+          </div>
+        </section>
+      }
+    </div>
+  </article>
+}

@@ -1,0 +1,228 @@
+<div class="auth-page">
+  <section class="auth-card" aria-labelledby="auth-title">
+    @if (errorMessage()) {
+      <div class="alert" role="alert">{{ errorMessage() }}</div>
+    }
+    @if (successMessage()) {
+      <div class="alert alert-success" role="status">{{ successMessage() }}</div>
+    }
+
+    <ng-template #passwordToggle>
+      <button class="password-toggle" type="button" (click)="togglePassword()"
+        [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+        [attr.aria-pressed]="showPassword()">
+        @if (showPassword()) {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.27-.36 1.83l2.43 2.43c1.5-1.19 2.7-2.71 3.43-4.26C20.84 8.36 16.66 5 12 5c-1.04 0-2.05.17-3 .48l1.56 1.56C10.98 7.02 11.48 7 12 7ZM2.27 1.72 1 3l2.72 2.72A13.4 13.4 0 0 0 2 12c1.66 3.64 5.84 7 10.5 7 1.25 0 2.45-.24 3.56-.68L18.62 21l1.27-1.27L2.27 1.72ZM12 17c-3.31 0-6.31-2.11-8-5 .64-1.1 1.48-2.09 2.45-2.91l1.7 1.7A5 5 0 0 0 12 16.5c.56 0 1.1-.09 1.6-.26l1.61 1.61c-.99.36-2.08.55-3.21.55Z"/></svg>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C7.34 5 3.16 8.36 1.5 12 3.16 15.64 7.34 19 12 19s8.84-3.36 10.5-7C20.84 8.36 16.66 5 12 5Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-7.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
+        }
+      </button>
+    </ng-template>
+
+    @switch (mode()) {
+      @case ('login') {
+        <div class="auth-heading">
+          <p class="eyebrow">Welcome back</p>
+          <h1 id="auth-title">Sign in</h1>
+          <p>Sign in to see your account and orders.</p>
+        </div>
+        <form [formGroup]="loginForm" (ngSubmit)="submitLogin()" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <div class="input-wrap">
+              <input id="login-email" type="email" formControlName="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" />
+            </div>
+            @if (loginForm.controls.email.touched && loginForm.controls.email.hasError('required')) {
+              <p class="field-error">Enter your email address.</p>
+            } @else if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
+              <p class="field-error">Enter a valid email address.</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password</label>
+            <div class="input-wrap">
+              <input id="login-password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Your password" />
+              <ng-container [ngTemplateOutlet]="passwordToggle" />
+            </div>
+            @if (loginForm.controls.password.touched && loginForm.controls.password.hasError('required')) {
+              <p class="field-error">Password is required.</p>
+            }
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Signing in…' : 'Sign in' }}
+          </button>
+        </form>
+        <div class="auth-links">
+          <button type="button" class="link-button" (click)="setMode('forgot')">Forgot password?</button>
+          <span>New to ClothingHub? <button type="button" class="link-button" (click)="setMode('register')">Create account</button></span>
+        </div>
+      }
+
+      @case ('register') {
+        <div class="auth-heading">
+          <p class="eyebrow">Create account</p>
+          <h1 id="auth-title">Join ClothingHub</h1>
+          <p>Save your details for faster checkout and track your orders.</p>
+        </div>
+        <form [formGroup]="registerForm" (ngSubmit)="submitRegister()" novalidate>
+          <div class="field-row">
+            <div class="field">
+              <label for="register-first-name">First name</label>
+              <div class="input-wrap">
+                <input id="register-first-name" type="text" formControlName="firstName" autocomplete="given-name" maxlength="50" />
+              </div>
+              @if (registerForm.controls.firstName.touched && registerForm.controls.firstName.invalid) {
+                <p class="field-error">First name is required.</p>
+              }
+            </div>
+            <div class="field">
+              <label for="register-last-name">Last name</label>
+              <div class="input-wrap">
+                <input id="register-last-name" type="text" formControlName="lastName" autocomplete="family-name" maxlength="50" />
+              </div>
+              @if (registerForm.controls.lastName.touched && registerForm.controls.lastName.invalid) {
+                <p class="field-error">Last name is required.</p>
+              }
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="register-email">Email</label>
+            <div class="input-wrap">
+              <input id="register-email" type="email" formControlName="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" />
+            </div>
+            @if (registerForm.controls.email.touched && registerForm.controls.email.hasError('required')) {
+              <p class="field-error">Email is required.</p>
+            } @else if (registerForm.controls.email.touched && registerForm.controls.email.invalid) {
+              <p class="field-error">Enter a valid email address.</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="register-phone">Mobile number <span class="optional">(optional)</span></label>
+            <div class="input-wrap">
+              <input id="register-phone" type="tel" formControlName="phoneNumber" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="0917 123 4567" aria-describedby="register-phone-hint" />
+            </div>
+            <small id="register-phone-hint" class="hint">Philippine mobile number, used for delivery updates.</small>
+            @if (registerForm.controls.phoneNumber.touched && registerForm.controls.phoneNumber.invalid) {
+              <p class="field-error">Enter a Philippine mobile number, e.g. 0917 123 4567.</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="register-password">Password</label>
+            <div class="input-wrap">
+              <input id="register-password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="new-password" placeholder="At least 8 characters" aria-describedby="register-password-hint" />
+              <ng-container [ngTemplateOutlet]="passwordToggle" />
+            </div>
+            <small id="register-password-hint" class="hint">At least 8 characters, including a letter and a number.</small>
+            @if (newPasswordError(registerForm.controls.password); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="confirm-password">Confirm password</label>
+            <div class="input-wrap">
+              <input id="confirm-password" [type]="showPassword() ? 'text' : 'password'" formControlName="confirmPassword" autocomplete="new-password" placeholder="Repeat your password" />
+            </div>
+            @if (registerForm.controls.confirmPassword.touched && registerForm.controls.confirmPassword.hasError('required')) {
+              <p class="field-error">Confirm your password.</p>
+            } @else if (registerForm.controls.confirmPassword.touched && registerForm.hasError('passwordMismatch')) {
+              <p class="field-error">Passwords do not match.</p>
+            }
+          </div>
+
+          <label class="checkbox-field" for="register-marketing">
+            <input id="register-marketing" type="checkbox" formControlName="marketingOptIn" />
+            <span>Email me about new arrivals and offers. You can unsubscribe at any time.</span>
+          </label>
+
+          <div class="field">
+            <label class="checkbox-field" for="register-terms">
+              <input id="register-terms" type="checkbox" formControlName="acceptTerms" />
+              <span>I accept the <a routerLink="/terms" target="_blank">Terms of Service and Privacy Policy</a>.</span>
+            </label>
+            @if (registerForm.controls.acceptTerms.touched && registerForm.controls.acceptTerms.invalid) {
+              <p class="field-error">You must accept the terms to create an account.</p>
+            }
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Creating account…' : 'Create account' }}
+          </button>
+        </form>
+        <div class="auth-links">
+          <span>Already have an account? <button type="button" class="link-button" (click)="setMode('login')">Sign in</button></span>
+        </div>
+      }
+
+      @case ('forgot') {
+        <div class="auth-heading">
+          <p class="eyebrow">Account recovery</p>
+          <h1 id="auth-title">Forgot password</h1>
+          <p>Enter your email to receive a reset link.</p>
+        </div>
+        <form [formGroup]="forgotForm" (ngSubmit)="submitForgotPassword()" novalidate>
+          <div class="field">
+            <label for="forgot-email">Email</label>
+            <div class="input-wrap">
+              <input id="forgot-email" type="email" formControlName="email" autocomplete="email" inputmode="email" placeholder="Your account email" />
+            </div>
+            @if (forgotForm.controls.email.touched && forgotForm.controls.email.hasError('required')) {
+              <p class="field-error">Email is required.</p>
+            } @else if (forgotForm.controls.email.touched && forgotForm.controls.email.invalid) {
+              <p class="field-error">Enter a valid email address.</p>
+            }
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Sending…' : 'Send reset link' }}
+          </button>
+        </form>
+        <div class="auth-links">
+          <button type="button" class="link-button" (click)="setMode('login')">Back to sign in</button>
+        </div>
+      }
+
+      @case ('reset') {
+        <div class="auth-heading">
+          <p class="eyebrow">Account recovery</p>
+          <h1 id="auth-title">Set a new password</h1>
+          <p>Choose a new password for {{ resetForm.controls.email.value }}.</p>
+        </div>
+        <form [formGroup]="resetForm" (ngSubmit)="submitResetPassword()" novalidate>
+          <div class="field">
+            <label for="reset-password">New password</label>
+            <div class="input-wrap">
+              <input id="reset-password" [type]="showPassword() ? 'text' : 'password'" formControlName="newPassword" autocomplete="new-password" placeholder="At least 8 characters" />
+              <ng-container [ngTemplateOutlet]="passwordToggle" />
+            </div>
+            @if (newPasswordError(resetForm.controls.newPassword); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+          <div class="field">
+            <label for="reset-confirm-password">Confirm new password</label>
+            <div class="input-wrap">
+              <input id="reset-confirm-password" [type]="showPassword() ? 'text' : 'password'" formControlName="confirmPassword" autocomplete="new-password" placeholder="Repeat your password" />
+            </div>
+            @if (resetForm.controls.confirmPassword.touched && resetForm.controls.confirmPassword.hasError('required')) {
+              <p class="field-error">Confirm your password.</p>
+            } @else if (resetForm.controls.confirmPassword.touched && resetForm.hasError('passwordMismatch')) {
+              <p class="field-error">Passwords do not match.</p>
+            }
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Updating…' : 'Reset password' }}
+          </button>
+        </form>
+        <div class="auth-links">
+          <button type="button" class="link-button" (click)="setMode('login')">Back to sign in</button>
+        </div>
+      }
+    }
+  </section>
+</div>

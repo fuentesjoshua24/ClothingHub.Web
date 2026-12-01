@@ -1,0 +1,50 @@
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="wordmark" routerLink="/" aria-label="ClothingHub home">ClothingHub</a>
+
+    <nav class="header-actions" aria-label="Account">
+      @if (showAdminLink()) {
+        <a class="header-link" routerLink="/admin">Back office</a>
+      }
+      @if (user(); as currentUser) {
+        <a class="header-link account-link" routerLink="/account">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-3.3 0-9 1.7-9 5v2h18v-2c0-3.3-5.7-5-9-5Z" /></svg>
+          <span>Hi, {{ currentUser.firstName }}</span>
+        </a>
+        <button type="button" class="header-link" (click)="logout()">Sign out</button>
+      } @else {
+        <a class="header-link account-link" routerLink="/login">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-3.3 0-9 1.7-9 5v2h18v-2c0-3.3-5.7-5-9-5Z" /></svg>
+          <span>Sign in</span>
+        </a>
+      }
+    </nav>
+  </div>
+</header>
+
+<main id="main-content" class="site-main" tabindex="-1">
+  @if (sessionError()) {
+    <p class="alert page-alert" role="status">{{ sessionError() }}</p>
+  }
+  @if (logoutError()) {
+    <p class="alert page-alert" role="alert">{{ logoutError() }}</p>
+  }
+  <router-outlet />
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <a class="wordmark small" routerLink="/">ClothingHub</a>
+    <nav aria-label="Footer">
+      <a routerLink="/terms">Terms &amp; Privacy</a>
+      @if (!user()) {
+        <a routerLink="/login">Sign in</a>
+      } @else {
+        <a routerLink="/account">My account</a>
+      }
+    </nav>
+    <p class="copyright">&copy; {{ year }} ClothingHub</p>
+  </div>
+</footer>

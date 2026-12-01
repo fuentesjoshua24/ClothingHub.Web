@@ -1,0 +1,28 @@
+:host { display: block; }
+
+/* Card, heading and links come from the shared .auth-page / .auth-card primitives in styles.scss. */
+form { display: grid; gap: 18px; }
+.field { display: grid; gap: 7px; }
+.field label:not(.checkbox-field) { color: var(--color-heading); font-size: 13px; font-weight: 600; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.input-wrap { position: relative; display: flex; align-items: center; }
+.input-wrap input {
+  width: 100%; height: 48px; border: 1px solid var(--color-input-border); border-radius: var(--radius); outline: none;
+  padding: 0 48px 0 14px; color: var(--color-text); background: var(--color-surface); font-size: 16px; /* 16px prevents iOS zoom */
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.input-wrap input::placeholder { color: var(--color-muted); }
+.input-wrap input:focus { border-color: var(--color-ink); box-shadow: var(--focus-ring); }
+
+.password-toggle {
+  position: absolute; right: 6px; width: 38px; height: 38px; border: 0; border-radius: var(--radius);
+  display: grid; place-items: center; background: transparent; cursor: pointer;
+}
+.password-toggle:hover { background: var(--color-surface-2); }
+.password-toggle svg { width: 18px; fill: var(--color-muted); }
+.field-error { margin: -2px 0 0; }
+
+@media (max-width: 420px) {
+  .field-row { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,153 @@
+<div class="account-page">
+  <header class="page-header">
+    <p class="eyebrow">My account</p>
+    @if (user(); as currentUser) {
+      <h1>Hello, {{ currentUser.firstName }}</h1>
+    } @else {
+      <h1>My account</h1>
+    }
+    <p>Manage your details, email verification and password. Orders and addresses will appear here once the shop opens.</p>
+  </header>
+
+  @if (user(); as currentUser) {
+    <article class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Sign-in details</h2>
+          <p>Your email is your sign-in and cannot be changed here.</p>
+        </div>
+        <span class="badge badge-primary">{{ roleLabel(currentUser.roles) }}</span>
+      </div>
+      <dl class="panel-body details">
+        <div><dt>Email</dt><dd>{{ currentUser.email }}</dd></div>
+        <div>
+          <dt>Email status</dt>
+          <dd>
+            @if (currentUser.emailVerified) {
+              <span class="badge badge-success">Verified</span>
+            } @else {
+              <span class="badge badge-warning">Not verified</span>
+            }
+          </dd>
+        </div>
+        <div><dt>Member since</dt><dd>{{ currentUser.createdAt | date: 'mediumDate' }}</dd></div>
+      </dl>
+      @if (!currentUser.emailVerified) {
+        <div class="panel-body verification">
+          @if (verificationMessage()) {
+            <p class="alert alert-success" role="status">{{ verificationMessage() }}</p>
+          }
+          @if (verificationError()) {
+            <p class="alert" role="alert">{{ verificationError() }}</p>
+          }
+          @if (emailDeliveryEnabled()) {
+            <button class="btn btn-secondary" type="button" [disabled]="isResending()" (click)="resendVerification()">
+              {{ isResending() ? 'Sending…' : 'Send verification email' }}
+            </button>
+          } @else {
+            <p class="hint">Email delivery is not set up yet. Our team can verify your email address for you.</p>
+          }
+        </div>
+      }
+    </article>
+
+    <article class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Personal details</h2>
+          <p>Used for your orders and deliveries.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        @if (profileError()) {
+          <p class="alert" role="alert">{{ profileError() }}</p>
+        }
+        @if (profileSaved()) {
+          <p class="alert alert-success" role="status">Details saved.</p>
+        }
+        <form class="form-stack" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="first-name">First name</label>
+              <input id="first-name" type="text" formControlName="firstName" maxlength="50" autocomplete="given-name" />
+              @if (profileForm.controls.firstName.touched && profileForm.controls.firstName.invalid) {
+                <p class="field-error">First name is required.</p>
+              }
+            </div>
+            <div class="form-field">
+              <label for="last-name">Last name</label>
+              <input id="last-name" type="text" formControlName="lastName" maxlength="50" autocomplete="family-name" />
+              @if (profileForm.controls.lastName.touched && profileForm.controls.lastName.invalid) {
+                <p class="field-error">Last name is required.</p>
+              }
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="phone">Mobile number <span class="optional">(optional)</span></label>
+            <input id="phone" type="tel" formControlName="phoneNumber" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="0917 123 4567" />
+            @if (profileForm.controls.phoneNumber.touched && profileForm.controls.phoneNumber.invalid) {
+              <p class="field-error">Enter a Philippine mobile number, e.g. 0917 123 4567.</p>
+            }
+          </div>
+          <label class="checkbox-field" for="marketing">
+            <input id="marketing" type="checkbox" formControlName="marketingOptIn" />
+            <span>Email me about new arrivals and offers.</span>
+          </label>
+          <div>
+            <button class="btn btn-primary" type="submit" [disabled]="isSavingProfile()">
+              {{ isSavingProfile() ? 'Saving…' : 'Save details' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </article>
+  }
+
+  <article class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Change password</h2>
+        <p>You will be signed out on every device and asked to sign in again.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      @if (error()) {
+        <p class="alert" role="alert">{{ error() }}</p>
+      }
+      <form class="form-stack" [formGroup]="form" (ngSubmit)="changePassword()" novalidate>
+        <div class="form-field">
+          <label for="current-password">Current password</label>
+          <input id="current-password" type="password" formControlName="currentPassword" autocomplete="current-password" />
+          @if (form.controls.currentPassword.touched && form.controls.currentPassword.hasError('required')) {
+            <p class="field-error">Current password is required.</p>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="new-password">New password</label>
+          <input id="new-password" type="password" formControlName="newPassword" autocomplete="new-password" aria-describedby="password-hint" />
+          <small id="password-hint" class="hint">At least 8 characters, including a letter and a number.</small>
+          @if (newPasswordError(form.controls.newPassword); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="confirm-password">Confirm new password</label>
+          <input id="confirm-password" type="password" formControlName="confirmPassword" autocomplete="new-password" />
+          @if (form.controls.confirmPassword.touched && form.controls.confirmPassword.hasError('required')) {
+            <p class="field-error">Confirm your new password.</p>
+          } @else if (form.controls.confirmPassword.touched && form.hasError('passwordMismatch')) {
+            <p class="field-error">Passwords do not match.</p>
+          }
+        </div>
+
+        <div>
+          <button class="btn btn-primary" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Updating…' : 'Update password' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </article>
+</div>
