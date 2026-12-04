@@ -6,8 +6,9 @@
     } @else {
       <h1>My account</h1>
     }
-    <p>Manage your details, email verification and password. Orders and addresses will appear here once the shop opens.</p>
+    <p>Manage your details, email verification and password. Your orders, returns, reviews and notifications are in the tabs below.</p>
   </header>
+  <app-account-nav />
 
   @if (user(); as currentUser) {
     <article class="panel">

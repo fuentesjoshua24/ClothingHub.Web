@@ -1,0 +1,175 @@
+<a class="back" routerLink="/admin/products">← All products</a>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else {
+  <header class="page-header heading-row">
+    <div>
+      <p class="eyebrow">Product</p>
+      <h1>{{ product()?.name ?? 'New product' }}</h1>
+      @if (product(); as p) {
+        <p>
+          <span class="badge" [class.badge-success]="p.status === 'Active'" [class.badge-warning]="p.status === 'Inactive'"
+            [class.badge-danger]="p.status === 'Archived'">{{ p.status }}</span>
+          {{ p.code }} · updated {{ p.updatedAt | date: 'medium' }}
+          @if (p.publishedAt) { · first published {{ p.publishedAt | date: 'mediumDate' }} }
+        </p>
+      } @else {
+        <p>Saved as a draft first; publish once it has variants and images.</p>
+      }
+    </div>
+    @if (product(); as p) {
+      <div class="status-actions">
+        @if (canPublish() && (p.status === 'Draft' || p.status === 'Inactive')) {
+          <button class="btn btn-primary" type="button" [disabled]="saving() || p.publishProblems.length > 0" (click)="act('publish')">Publish</button>
+        }
+        @if (canPublish() && p.status === 'Active') {
+          <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="act('unpublish')">Unpublish</button>
+        }
+        @if (canArchive() && p.status !== 'Archived') {
+          <button class="btn btn-danger" type="button" [disabled]="saving()" (click)="act('archive')">Archive</button>
+        }
+        @if (canRestore() && p.status === 'Archived') {
+          <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="act('restore')">Restore as draft</button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+  @if (product(); as p) {
+    @if (p.status !== 'Active' && p.status !== 'Archived' && p.publishProblems.length) {
+      <div class="alert alert-info" role="status">
+        <strong>Before publishing:</strong>
+        <ul>@for (problem of p.publishProblems; track problem) { <li>{{ problem }}</li> }</ul>
+      </div>
+    }
+    @if (p.status === 'Archived') {
+      <p class="alert alert-warning" role="status">This product is archived and read-only. Restore it as a draft to make changes.</p>
+    }
+  }
+
+  <article class="panel">
+    <div class="panel-header"><h2>Details</h2></div>
+    <form class="panel-body details" [formGroup]="form" (ngSubmit)="save()" novalidate aria-label="Product details">
+      <div class="form-row">
+        <div class="form-field wide">
+          <label for="p-name">Name</label>
+          <input id="p-name" type="text" formControlName="name" maxlength="150" />
+          @if (form.controls.name.touched && form.controls.name.invalid) { <p class="field-error">Name is required.</p> }
+        </div>
+        <div class="form-field">
+          <label for="p-code">Product code</label>
+          <input id="p-code" type="text" formControlName="code" maxlength="12" autocapitalize="characters" aria-describedby="p-code-hint" />
+          <small id="p-code-hint" class="hint">2-12 letters or numbers; starts every SKU (e.g. TS001-BLK-M).</small>
+          @if (form.controls.code.touched && form.controls.code.invalid) { <p class="field-error">Use 2-12 letters or numbers.</p> }
+        </div>
+        <div class="form-field">
+          <label for="p-slug">URL slug <span class="optional">(optional)</span></label>
+          <input id="p-slug" type="text" formControlName="slug" maxlength="120" placeholder="Generated from the name" />
+          @if (form.controls.slug.touched && form.controls.slug.invalid) { <p class="field-error">Lower-case letters, numbers and single hyphens.</p> }
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label for="p-category">Category</label>
+          <select id="p-category" formControlName="categoryId">
+            <option value="" disabled>Choose a category</option>
+            @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.label }}{{ c.isActive ? '' : ' (inactive)' }}</option> }
+          </select>
+          @if (form.controls.categoryId.touched && form.controls.categoryId.invalid) { <p class="field-error">Choose a category.</p> }
+        </div>
+        <div class="form-field">
+          <label for="p-brand">Brand <span class="optional">(optional)</span></label>
+          <select id="p-brand" formControlName="brandId">
+            <option value="">No brand</option>
+            @for (b of brands(); track b.id) { <option [value]="b.id">{{ b.name }}{{ b.isActive ? '' : ' (inactive)' }}</option> }
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="p-sizes">Size group</label>
+          <select id="p-sizes" formControlName="sizeGroupId" aria-describedby="p-sizes-hint">
+            <option value="" disabled>Choose sizes</option>
+            @for (g of sizeGroups(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
+          </select>
+          @if (sizeGroupLocked()) { <small id="p-sizes-hint" class="hint">Fixed while the product has variants.</small> }
+          @if (form.controls.sizeGroupId.touched && form.controls.sizeGroupId.invalid) { <p class="field-error">Choose a size group.</p> }
+        </div>
+        <div class="form-field">
+          <label for="p-gender">For</label>
+          <select id="p-gender" formControlName="gender">
+            @for (g of genders; track g) { <option [value]="g">{{ g }}</option> }
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="p-fit">Fit <span class="optional">(optional)</span></label>
+          <select id="p-fit" formControlName="fit">
+            <option value="">Not specified</option>
+            @for (f of fits; track f) { <option [value]="f">{{ f }}</option> }
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label for="p-price">Price (₱)</label>
+          <input id="p-price" type="number" formControlName="basePrice" min="0.01" step="0.01" inputmode="decimal" />
+          @if (form.controls.basePrice.touched && form.controls.basePrice.invalid) { <p class="field-error">Enter a price above ₱0 with at most 2 decimals.</p> }
+        </div>
+        <div class="form-field">
+          <label for="p-compare">Original price (₱) <span class="optional">(optional)</span></label>
+          <input id="p-compare" type="number" formControlName="compareAtPrice" min="0.01" step="0.01" inputmode="decimal" aria-describedby="p-compare-hint" />
+          <small id="p-compare-hint" class="hint">Shown struck through when the product is on sale.</small>
+          @if (form.hasError('compareAt') && form.controls.compareAtPrice.touched) { <p class="field-error">Must be higher than the price.</p> }
+        </div>
+        <div class="form-field">
+          <label for="p-material">Material</label>
+          <input id="p-material" type="text" formControlName="material" maxlength="500" placeholder="e.g. 100% cotton" />
+        </div>
+        <div class="form-field">
+          <label for="p-care">Care instructions</label>
+          <input id="p-care" type="text" formControlName="careInstructions" maxlength="500" placeholder="e.g. Machine wash cold" />
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="p-description">Description</label>
+        <textarea id="p-description" formControlName="description" rows="5" maxlength="4000"></textarea>
+      </div>
+
+      <div class="flags">
+        <label class="checkbox-field"><input type="checkbox" formControlName="isFeatured" /><span>Featured on the home page</span></label>
+        <label class="checkbox-field"><input type="checkbox" formControlName="isBestSeller" /><span>Best seller badge</span></label>
+      </div>
+
+      @if (canEdit()) {
+        <div><button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : isNew() ? 'Create draft' : 'Save details' }}</button></div>
+      }
+    </form>
+  </article>
+
+  @if (product(); as p) {
+    <article class="panel">
+      <div class="panel-header">
+        <div><h2>Variants</h2><p>{{ p.variants.length }} variant{{ p.variants.length === 1 ? '' : 's' }} · each colour and size is sold separately</p></div>
+      </div>
+      <app-product-variants [product]="p" [colors]="colors()" [sizes]="sizes()" [canEdit]="canEdit()" (changed)="onChanged($event)" />
+    </article>
+
+    <article class="panel">
+      <div class="panel-header">
+        <div><h2>Attributes</h2><p>Optional details shown on the product page (pattern, neckline, …).</p></div>
+      </div>
+      <app-product-attributes [product]="p" [attributes]="attributes()" [canEdit]="canEdit()" (changed)="onChanged($event)" />
+    </article>
+
+    <article class="panel">
+      <div class="panel-header">
+        <div><h2>Images</h2><p>The first image is the main one in listings.</p></div>
+      </div>
+      <app-product-images [product]="p" [colors]="colors()" [canEdit]="canEdit()" (changed)="onChanged($event)" />
+    </article>
+  }
+}

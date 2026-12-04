@@ -1,0 +1,17 @@
+:host { display: block; }
+
+.toolbar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+.role h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.role-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--color-muted); font-size: 12px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chips li { padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-2); font-size: 12px; }
+
+.editor { display: grid; gap: 18px; }
+.editor h3 { margin: 0; color: var(--color-heading); font-size: 15px; font-weight: 600; }
+.permission-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin: 0; padding: 0; border: 0; }
+.permission-groups legend { margin-bottom: 10px; color: var(--color-heading); font-size: 13px; font-weight: 600; }
+.permission-group { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.group-toggle { padding-bottom: 6px; border-bottom: 1px solid var(--color-border); }
+.permission-group small { color: var(--color-muted); }
+.editor-actions { display: flex; flex-wrap: wrap; gap: 10px; }

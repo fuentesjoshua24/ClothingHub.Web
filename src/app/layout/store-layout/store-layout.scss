@@ -19,6 +19,27 @@
 .header-link svg { width: 20px; flex: 0 0 20px; fill: currentColor; }
 .account-link span { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 
+.search-bar {
+  max-width: var(--content-max); margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 12px;
+  display: flex; gap: 8px;
+}
+.search-bar input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--color-input-border); border-radius: var(--radius);
+  color: var(--color-text); background: var(--color-surface); font-size: 16px;
+}
+
+.category-nav { border-top: 1px solid var(--color-border); }
+.category-inner {
+  max-width: var(--content-max); margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px);
+  display: flex; gap: clamp(14px, 3vw, 28px); overflow-x: auto; scrollbar-width: none;
+}
+.category-inner a {
+  flex: 0 0 auto; padding: 12px 0; border-bottom: 2px solid transparent; color: var(--color-ink);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none;
+}
+.category-inner a:hover, .category-inner a.active { border-bottom-color: var(--color-ink); }
+.category-inner .admin-link { margin-left: auto; color: var(--color-accent-strong); }
+
 .site-main { flex: 1; width: 100%; outline: none; }
 .page-alert { max-width: var(--content-max); margin: 16px auto 0; }
 
@@ -33,9 +54,30 @@
 .wordmark.small { font-size: 14px; }
 .copyright { margin: 0; color: var(--color-muted); font-size: 12px; }
 
-/* Phones: icon-only account link keeps the header on one line at 320px. */
+/* Phones: icon-only links (text kept for screen readers) keep the header on one line at 320px. */
 @media (max-width: 599px) {
-  .wordmark { font-size: 16px; letter-spacing: 0.16em; }
-  .account-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .header-inner { gap: 8px; }
+  .header-actions { gap: 6px; }
+  .wordmark { font-size: 15px; letter-spacing: 0.12em; }
+  .icon-link { min-width: 40px; justify-content: center; }
+  .icon-link span:not(.bag-count) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .footer-inner { flex-direction: column; align-items: flex-start; }
 }
+
+.bag-link, .notifications-link { position: relative; }
+.bag-count {
+  position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center;
+  border-radius: 9px; color: var(--color-on-ink); background: var(--color-ink); font-size: 11px; font-weight: 700; line-height: 1;
+}
+
+/* Phones: only search, bag and account fit beside the wordmark; wishlist and sign-out live on the account pages. */
+@media (max-width: 599px) {
+  .wishlist-link, .notifications-link, .sign-out { display: none; }
+}
+
+/* Announcement bar (store setting, Batch 9). */
+.announcement {
+  margin: 0; padding: 8px clamp(16px, 4vw, 40px); color: var(--color-on-ink); background: var(--color-ink);
+  font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-align: center;
+}
+.footer-newsletter { flex: 1 1 320px; }

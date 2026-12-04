@@ -1,16 +1,11 @@
-/** Role names exactly as the API writes them to the JWT "role" claim and to UserDto.roles. */
+/**
+ * System role names as the API returns them in UserDto.roles. Staff roles (Administrator, Product Manager, ...)
+ * are data managed on the Roles page; back-office access is decided by permissions, not role names.
+ */
 export const Roles = {
   Customer: 'Customer',
-  Administrator: 'Administrator',
   SuperAdministrator: 'SuperAdministrator',
 } as const;
-export type RoleName = (typeof Roles)[keyof typeof Roles];
-
-/** Roles that open the back office (the API's "Administrator" policy accepts both). */
-export const STAFF_ROLES: readonly RoleName[] = [Roles.Administrator, Roles.SuperAdministrator];
-
-/** Roles a super administrator can grant or revoke. Customer is implicit for every account. */
-export const ASSIGNABLE_ROLES: readonly RoleName[] = [Roles.Administrator, Roles.SuperAdministrator];
 
 export const AccountStatuses = ['Active', 'Suspended', 'Banned', 'Deactivated'] as const;
 export type AccountStatus = (typeof AccountStatuses)[number];
@@ -36,6 +31,8 @@ export interface ApiUser {
   phoneNumber: string | null;
   marketingOptIn: boolean;
   roles: string[];
+  /** Back-office permission codes from the user's roles (empty for customers). See permissions.ts. */
+  permissions: string[];
   status: AccountStatus;
   suspendedUntil: string | null;
   emailVerified: boolean;
@@ -121,13 +118,24 @@ export function formatPhone(phone: string | null): string {
   return match ? `0${match[1]} ${match[2]} ${match[3]}` : phone;
 }
 
-/** Human label for the highest role an account holds (top bar, badges). */
-export function primaryRoleLabel(roles: readonly string[]): string {
-  if (roles.includes(Roles.SuperAdministrator)) return 'Super administrator';
-  if (roles.includes(Roles.Administrator)) return 'Administrator';
-  return 'Customer';
+/** Display label for a role name. */
+export function roleLabel(role: string): string {
+  return role === Roles.SuperAdministrator ? 'Super administrator' : role;
 }
 
-export function isStaff(roles: readonly string[]): boolean {
-  return roles.some((role) => (STAFF_ROLES as readonly string[]).includes(role));
+/** Staff roles of an account (every role except Customer), sorted. */
+export function staffRoles(roles: readonly string[]): string[] {
+  return roles.filter((role) => role !== Roles.Customer).sort((a, b) => a.localeCompare(b));
+}
+
+/** Label for the account's roles (top bar, badges): super administrator first, then staff roles, else Customer. */
+export function primaryRoleLabel(roles: readonly string[]): string {
+  if (roles.includes(Roles.SuperAdministrator)) return roleLabel(Roles.SuperAdministrator);
+  const staff = staffRoles(roles);
+  return staff.length ? staff.join(', ') : 'Customer';
+}
+
+/** Staff = holds at least one back-office permission (the API's BackOffice policy). */
+export function isStaff(user: Pick<ApiUser, 'permissions'> | null | undefined): boolean {
+  return (user?.permissions.length ?? 0) > 0;
 }

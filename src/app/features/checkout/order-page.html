@@ -1,0 +1,145 @@
+<section class="order-page" aria-labelledby="order-title">
+  @if (loading()) {
+    <p class="hint" role="status">Loading…</p>
+  } @else if (notFound()) {
+    <h1 id="order-title">Order not found</h1>
+    <p>Check the link in your confirmation, or <a routerLink="/login">sign in</a> to see orders placed with your account.</p>
+  } @else if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  } @else if (order(); as o) {
+    @if (justPlaced() && o.history.length === 1) {
+      <div class="thanks" role="status">
+        <p class="eyebrow">Thank you</p>
+        <h1 id="order-title">Your order is placed</h1>
+        <p>Order <strong>{{ o.number }}</strong>. We will pack it and send it to you.
+          @if (o.paymentMethod === 'CashOnDelivery') { Please prepare <strong>{{ formatPeso(o.total) }}</strong> in cash for the courier. }</p>
+      </div>
+    } @else {
+      <p class="eyebrow">Order</p>
+      <h1 id="order-title">{{ o.number }}</h1>
+    }
+    @if (guestLink()) {
+      <p class="alert alert-info">Keep this page’s link (bookmark it): it is how you can view this order without an account.
+        A confirmation email will follow once our email service is set up.</p>
+    }
+
+    @if (cancelled()) { <p class="alert alert-success" role="status">Your order is cancelled.</p> }
+
+    <div class="layout">
+      <article class="panel">
+        <div class="panel-body">
+          <div class="status-row">
+            <span class="badge" [class.badge-success]="o.status !== 'Cancelled'" [class.badge-danger]="o.status === 'Cancelled'">{{ statusLabels[o.status] }}</span>
+            <span class="hint">Placed {{ o.placedAt | date: 'medium' }}</span>
+          </div>
+          <ul class="items">
+            @for (item of o.items; track item.variantId) {
+              <li>
+                @if (item.imageUrl) { <img [src]="mediaUrl(item.imageUrl)" alt="" /> } @else { <span class="noimg" aria-hidden="true"></span> }
+                <span class="name"><a [routerLink]="['/p', item.productSlug]">{{ item.productName }}</a>
+                  <small>{{ item.colorName }} / {{ item.sizeLabel }} · {{ item.sku }} · {{ formatPeso(item.unitPrice) }} × {{ item.quantity }}</small></span>
+                <span class="amount">{{ formatPeso(item.lineTotal) }}</span>
+              </li>
+            }
+          </ul>
+          <dl class="totals">
+            <div><dt>Subtotal</dt><dd>{{ formatPeso(o.subtotal) }}</dd></div>
+            @if (o.discount) { <div><dt>Discount@if (o.couponCode) { ({{ o.couponCode }}) }</dt><dd>−{{ formatPeso(o.discount) }}</dd></div> }
+            <div><dt>Delivery ({{ o.shippingMethodName }})</dt><dd>{{ o.shippingFee ? formatPeso(o.shippingFee) : 'Free' }}</dd></div>
+            <div class="grand"><dt>Total</dt><dd>{{ formatPeso(o.total) }}</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <aside class="details">
+        <article class="panel"><div class="panel-body">
+          <h2>Delivery</h2>
+          <p><strong>{{ o.shippingAddress.recipientName }}</strong> · {{ formatPhone(o.shippingAddress.phone) }}</p>
+          <p class="hint">{{ o.shippingAddress.line1 }}@if (o.shippingAddress.line2) {, {{ o.shippingAddress.line2 }} },
+            {{ o.shippingAddress.barangay }}, {{ o.shippingAddress.city }}@if (o.shippingAddress.province) {, {{ o.shippingAddress.province }} }
+            {{ o.shippingAddress.postalCode }} · {{ o.shippingAddress.regionName }}</p>
+          <p class="hint">{{ o.shippingMethodName }} · {{ o.deliveryEstimate }}</p>
+          @if (o.shipment; as s) {
+            <p class="tracking"><strong>{{ s.courier }}</strong> · tracking {{ s.trackingNumber }}
+              @if (s.trackingUrl) { · <a [href]="s.trackingUrl" target="_blank" rel="noopener noreferrer">Track parcel</a> }</p>
+            <p class="hint">Shipped {{ s.shippedAt | date: 'MMM d' : '+0800' }}@if (s.deliveredAt) { · delivered {{ s.deliveredAt | date: 'MMM d' : '+0800' }} }</p>
+          }
+        </div></article>
+        @if (o.canCancel) {
+          <article class="panel"><div class="panel-body">
+            <h2>Changed your mind?</h2>
+            @if (cancelError()) { <p class="alert" role="alert">{{ cancelError() }}</p> }
+            @if (confirmingCancel()) {
+              <p>Cancel order {{ o.number }}? This cannot be undone.</p>
+              <div class="cancel-actions">
+                <button class="btn btn-danger" type="button" [disabled]="cancelling()" (click)="cancel()">{{ cancelling() ? 'Cancelling…' : 'Yes, cancel order' }}</button>
+                <button class="btn btn-secondary" type="button" (click)="confirmingCancel.set(false)">Keep order</button>
+              </div>
+            } @else {
+              <p class="hint">You can cancel until we start preparing it.</p>
+              <button class="btn btn-secondary" type="button" (click)="confirmingCancel.set(true)">Cancel order</button>
+            }
+          </div></article>
+        }
+        <article class="panel"><div class="panel-body">
+          <h2>Payment</h2>
+          <p>{{ paymentLabels[o.paymentMethod] }}</p>
+          <p class="hint">Confirmation sent to {{ o.email }} once email is available.</p>
+        </div></article>
+      </aside>
+    </div>
+    @if (returnMessage()) { <p class="alert alert-success" role="status">{{ returnMessage() }}</p> }
+    @if (o.returns.length || returnable().length) {
+      <article class="panel returns"><div class="panel-body">
+        <h2>Returns</h2>
+        @for (r of o.returns; track r.number) {
+          <div class="return">
+            <p><strong>{{ r.number }}</strong> <span class="badge" [class]="returnStatusClass(r.status)">{{ returnStatusLabels[r.status] }}</span>
+              <span class="hint">{{ r.requestedAt | date: 'MMM d' : '+0800' }} · {{ reasonLabels[r.reason] }}</span></p>
+            <p class="hint">@for (i of r.items; track i.id) { {{ i.quantity }} × {{ i.productName }} ({{ i.colorName }} / {{ i.sizeLabel }})@if (!$last) {, } }</p>
+            @if (r.staffNote) { <p class="hint">Note from us: {{ r.staffNote }}</p> }
+            @if (r.status === 'Refunded') { <p>Refunded {{ formatPeso(r.refundAmount) }}</p> }
+          </div>
+        }
+        @if (returnable().length) {
+          @if (!returnOpen()) {
+            <p class="hint">You can return items until {{ o.returnDeadline | date: 'MMM d, y' : '+0800' }}.</p>
+            <button class="btn btn-secondary" type="button" (click)="returnOpen.set(true)">Return items</button>
+          } @else {
+            <form class="return-form" (submit)="$event.preventDefault(); requestReturn()" aria-label="Request a return">
+              @if (returnError()) { <p class="alert" role="alert">{{ returnError() }}</p> }
+              @for (item of returnable(); track item.id) {
+                <label class="return-line">
+                  <span>{{ item.productName }} <small>{{ item.colorName }} / {{ item.sizeLabel }}</small></span>
+                  <select (change)="setReturnQuantity(item.id, $event)" [attr.aria-label]="'How many ' + item.productName + ' ' + item.colorName + ' / ' + item.sizeLabel + ' to return'">
+                    @for (n of range(item.returnableQuantity); track n) { <option [value]="n">{{ n }}</option> }
+                  </select>
+                </label>
+              }
+              <div class="form-field">
+                <label for="return-reason">Reason</label>
+                <select id="return-reason" (change)="setReason($event)">
+                  <option value="">Choose…</option>
+                  @for (r of reasons; track r) { <option [value]="r">{{ reasonLabels[r] }}</option> }
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="return-note">Details <span class="hint">(required for damaged items or “Other”)</span></label>
+                <textarea id="return-note" rows="3" maxlength="1000" (input)="setNote($event)"></textarea>
+              </div>
+              <div class="cancel-actions">
+                <button class="btn btn-primary" type="submit" [disabled]="returning()">{{ returning() ? 'Sending…' : 'Request return' }}</button>
+                <button class="btn btn-secondary" type="button" (click)="returnOpen.set(false)">Not now</button>
+              </div>
+            </form>
+          }
+        }
+      </div></article>
+    }
+
+    <div class="bottom-links">
+      @if (signedIn()) { <a class="btn btn-secondary" routerLink="/account/orders">My orders</a> }
+      <a class="btn btn-secondary" routerLink="/shop">Continue shopping</a>
+    </div>
+  }
+</section>

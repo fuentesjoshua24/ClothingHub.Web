@@ -1,0 +1,23 @@
+:host { display: block; }
+
+.upload {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; gap: 12px;
+  padding: 16px 20px; border-bottom: 1px solid var(--color-border); background: var(--color-surface-2);
+}
+.upload input[type='file'] { height: auto; padding: 8px; font-size: 13px; }
+.upload .hint { margin: 2px 0 0; }
+
+.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin: 0; padding: 16px 20px 20px; list-style: none; }
+.image-card { position: relative; display: grid; gap: 8px; align-content: start; }
+.image-card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-2); }
+.main { position: absolute; top: 8px; left: 8px; }
+.image-fields { display: grid; gap: 6px; }
+.image-fields input, .image-fields select {
+  width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--color-input-border); border-radius: var(--radius);
+  color: var(--color-text); background: var(--color-surface); font-size: 16px;
+}
+.image-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: var(--color-ink); cursor: pointer; }
+.icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.caption { margin: 0; color: var(--color-muted); font-size: 12px; }
+.empty { grid-column: 1 / -1; padding: 12px 0; color: var(--color-muted); text-align: center; }

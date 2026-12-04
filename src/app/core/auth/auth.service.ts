@@ -143,8 +143,17 @@ export class AuthService {
     return this.currentUser()?.roles.includes(role) ?? false;
   }
 
-  hasAnyRole(roles: readonly string[] | undefined): boolean {
-    return !roles?.length || roles.some((role) => this.hasRole(role));
+  hasPermission(code: string): boolean {
+    return this.currentUser()?.permissions.includes(code) ?? false;
+  }
+
+  /**
+   * True when the user holds any of `codes`. An empty or missing list means "any back-office permission" (staff),
+   * matching the API's BackOffice policy.
+   */
+  hasAnyPermission(codes: readonly string[] | undefined): boolean {
+    const permissions = this.currentUser()?.permissions ?? [];
+    return codes?.length ? codes.some((code) => permissions.includes(code)) : permissions.length > 0;
   }
 
   /** Resolves the signed-in user once per page load (null when signed out). Rejects if the API is down. */

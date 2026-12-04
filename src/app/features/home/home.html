@@ -1,20 +1,119 @@
+<ng-template #bannerLink let-banner>
+  @if (banner.linkUrl) {
+    @if (isRouterPath(banner.linkUrl)) {
+      <a class="btn btn-primary" [routerLink]="banner.linkUrl">{{ banner.buttonText }}</a>
+    } @else {
+      <a class="btn btn-primary" [href]="banner.linkUrl" rel="noopener">{{ banner.buttonText }}</a>
+    }
+  }
+</ng-template>
+
+@if (hero(); as banner) {
+  <section class="banner-hero" [class.no-image]="!banner.imageUrl" aria-labelledby="home-title">
+    <h1 id="home-title" class="sr-only">ClothingHub</h1>
+    @if (banner.imageUrl; as url) { <img [src]="mediaUrl(url)" [alt]="banner.imageAlt" /> }
+    <div class="banner-copy" [attr.aria-live]="heroBanners().length > 1 ? 'polite' : null">
+      <h2>{{ banner.headline }}</h2>
+      @if (banner.subheading) { <p class="lede">{{ banner.subheading }}</p> }
+      <ng-container *ngTemplateOutlet="bannerLink; context: { $implicit: banner }" />
+    </div>
+    @if (heroBanners().length > 1) {
+      <div class="banner-steps">
+        <button class="step" type="button" (click)="step(-1)" aria-label="Previous banner">‹</button>
+        <span>{{ (heroIndex() % heroBanners().length) + 1 }} / {{ heroBanners().length }}</span>
+        <button class="step" type="button" (click)="step(1)" aria-label="Next banner">›</button>
+      </div>
+    }
+  </section>
+} @else {
 <section class="hero" aria-labelledby="home-title">
   <div class="hero-inner">
     <p class="eyebrow">ClothingHub</p>
     <h1 id="home-title">Everyday clothing,<br />thoughtfully made.</h1>
-    <p class="lede">Our online store is being set up. The collection will appear here as soon as the catalogue is ready.</p>
-    <div class="hero-actions">
-      @if (user(); as currentUser) {
-        <a class="btn btn-primary" routerLink="/account">Go to my account</a>
-      } @else {
-        <a class="btn btn-primary" routerLink="/login" [queryParams]="{ mode: 'register' }">Create an account</a>
-        <a class="btn btn-secondary" routerLink="/login">Sign in</a>
-      }
-    </div>
+    @if (hasProducts()) {
+      <p class="lede">Browse the collection by category, colour and size.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" routerLink="/shop">Shop all</a>
+        @if (!user()) { <a class="btn btn-secondary" routerLink="/login" [queryParams]="{ mode: 'register' }">Create an account</a> }
+      </div>
+    } @else {
+      <p class="lede">Our online store is being set up. The collection will appear here as soon as the catalogue is ready.</p>
+      <div class="hero-actions">
+        @if (user()) {
+          <a class="btn btn-primary" routerLink="/account">Go to my account</a>
+        } @else {
+          <a class="btn btn-primary" routerLink="/login" [queryParams]="{ mode: 'register' }">Create an account</a>
+          <a class="btn btn-secondary" routerLink="/login">Sign in</a>
+        }
+      </div>
+    }
   </div>
 </section>
+}
 
-<section class="notice" aria-labelledby="catalogue-title">
-  <h2 id="catalogue-title">Shop opening soon</h2>
-  <p>No products are listed yet. Create an account now to keep your details ready for checkout.</p>
-</section>
+@if (loaded()) {
+  @if (home(); as h) {
+    @if (h.categories.length) {
+      <section class="section" aria-labelledby="categories-title">
+        <h2 id="categories-title">Shop by category</h2>
+        <ul class="category-grid">
+          @for (category of h.categories; track category.slug) {
+            <li>
+              <a class="category-tile" [routerLink]="['/c', category.slug]">
+                @if (category.imageUrl; as url) { <img [src]="mediaUrl(url)" alt="" loading="lazy" /> }
+                <span>{{ category.name }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    @for (banner of stripBanners(); track banner.id) {
+      <section class="section" [attr.aria-label]="banner.headline">
+        <div class="banner-strip">
+          @if (banner.imageUrl; as url) { <img [src]="mediaUrl(url)" [alt]="banner.imageAlt" loading="lazy" /> }
+          <div class="banner-copy">
+            <h2 class="strip-title">{{ banner.headline }}</h2>
+            @if (banner.subheading) { <p>{{ banner.subheading }}</p> }
+            <ng-container *ngTemplateOutlet="bannerLink; context: { $implicit: banner }" />
+          </div>
+        </div>
+      </section>
+    }
+    @for (collection of h.collections; track collection.slug) {
+      <section class="section" [attr.aria-labelledby]="'collection-' + collection.slug">
+        <div class="section-head">
+          <h2 [id]="'collection-' + collection.slug">{{ collection.name }}</h2>
+          <a [routerLink]="['/collections', collection.slug]">View all</a>
+        </div>
+        @if (collection.description) { <p class="section-lede">{{ collection.description }}</p> }
+        <ul class="product-grid">
+          @for (product of collection.products; track product.id) { <li><app-product-card [product]="product" /></li> }
+        </ul>
+      </section>
+    }
+    @for (section of [
+      { id: 'featured', title: 'Featured', items: h.featured },
+      { id: 'new', title: 'New arrivals', items: h.newArrivals },
+      { id: 'best', title: 'Best sellers', items: h.bestSellers }
+    ]; track section.id) {
+      @if (section.items.length) {
+        <section class="section" [attr.aria-labelledby]="section.id + '-title'">
+          <div class="section-head">
+            <h2 [id]="section.id + '-title'">{{ section.title }}</h2>
+            <a routerLink="/shop">View all</a>
+          </div>
+          <ul class="product-grid">
+            @for (product of section.items; track product.id) { <li><app-product-card [product]="product" /></li> }
+          </ul>
+        </section>
+      }
+    }
+  }
+  @if (!hasProducts()) {
+    <section class="notice" aria-labelledby="catalogue-title">
+      <h2 id="catalogue-title">Shop opening soon</h2>
+      <p>@if (error()) { The collection could not be loaded right now. } @else { No products are listed yet. } Create an account now to keep your details ready for checkout.</p>
+    </section>
+  }
+}

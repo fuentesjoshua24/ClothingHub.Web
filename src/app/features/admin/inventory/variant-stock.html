@@ -1,0 +1,157 @@
+<a class="back-link" routerLink="/admin/inventory">← Stock</a>
+
+@if (loading()) {
+  <p class="hint" role="status">Loading…</p>
+} @else if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+} @else if (stock(); as s) {
+  <header class="page-header heading-row">
+    <div class="title">
+      @if (s.item.imageUrl) { <img class="thumb" [src]="mediaUrl(s.item.imageUrl)" alt="" /> }
+      <div>
+        <p class="eyebrow">Inventory</p>
+        <h1>{{ s.item.productName }}</h1>
+        <p><code>{{ s.item.sku }}</code> · {{ s.item.colorName }} / {{ s.item.sizeLabel }}
+          @if (!s.item.isActive) { · inactive variant }
+          @if (s.item.productStatus !== 'Active') { · {{ s.item.productStatus }} product }</p>
+      </div>
+    </div>
+    @if (canViewProduct()) {
+      <a class="btn btn-secondary" [routerLink]="['/admin/products', s.item.productId]">Open product</a>
+    }
+  </header>
+
+  <section class="totals" aria-label="Stock totals">
+    <div class="panel total"><span>On hand</span><strong>{{ s.item.onHand }}</strong></div>
+    <div class="panel total"><span>Reserved</span><strong>{{ s.item.reserved }}</strong></div>
+    <div class="panel total"><span>Available</span><strong>{{ s.item.available }}</strong></div>
+    <div class="panel total">
+      <span>Status</span>
+      <strong><span class="badge" [class]="badgeClass(s.item.status)">{{ statusLabels[s.item.status] }}</span></strong>
+      <small>Low at ≤ {{ s.item.lowStockThreshold }}</small>
+    </div>
+  </section>
+
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+  @if (formError()) { <p class="alert" role="alert">{{ formError() }}</p> }
+
+  <div class="columns">
+    <article class="panel">
+      <div class="panel-header"><div><h2>By warehouse</h2></div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Warehouse</th><th scope="col" class="num">On hand</th><th scope="col" class="num">Reserved</th><th scope="col" class="num">Available</th></tr></thead>
+          <tbody>
+            @for (level of s.levels; track level.warehouseId) {
+              <tr>
+                <td data-label="Warehouse">{{ level.warehouseName }} <small>{{ level.warehouseCode }}@if (!level.warehouseActive) { · inactive }</small></td>
+                <td data-label="On hand" class="num">{{ level.onHand }}</td>
+                <td data-label="Reserved" class="num">{{ level.reserved }}</td>
+                <td data-label="Available" class="num"><strong>{{ level.available }}</strong></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="empty">No warehouses.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    @if (canAdjust() || canTransfer()) {
+      <div class="forms">
+        @if (canAdjust()) {
+          <article class="panel">
+            <div class="panel-header"><div><h2>Adjust stock</h2><p>{{ kindHint() }}</p></div></div>
+            <form class="panel-body form-grid" [formGroup]="adjustForm" (ngSubmit)="adjust()" aria-label="Adjust stock">
+              <div class="form-field">
+                <label for="adjust-kind">Change</label>
+                <select id="adjust-kind" formControlName="kind">
+                  @for (k of kinds; track k) { <option [value]="k">{{ kindLabels[k] }}</option> }
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="adjust-warehouse">Warehouse</label>
+                <select id="adjust-warehouse" formControlName="warehouseId">
+                  <option value="">Default warehouse</option>
+                  @for (level of s.levels; track level.warehouseId) { <option [value]="level.warehouseId">{{ level.warehouseName }}</option> }
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="adjust-quantity">{{ kind() === 'Count' ? 'Counted quantity' : 'Quantity' }}</label>
+                <input id="adjust-quantity" type="number" inputmode="numeric" [min]="kind() === 'Count' ? 0 : 1" max="100000" step="1" formControlName="quantity" />
+              </div>
+              <div class="form-field wide">
+                <label for="adjust-reason">Reason</label>
+                <input id="adjust-reason" type="text" formControlName="reason" [maxlength]="reasonMax" placeholder="e.g. Supplier delivery DR-1042" />
+              </div>
+              <div class="wide"><button class="btn btn-primary" type="submit" [disabled]="busy()">Save adjustment</button></div>
+            </form>
+          </article>
+        }
+
+        @if (canTransfer()) {
+          <article class="panel">
+            <div class="panel-header"><div><h2>Transfer</h2><p>Moves available stock between warehouses.</p></div></div>
+            <form class="panel-body form-grid" [formGroup]="transferForm" (ngSubmit)="transfer()" aria-label="Transfer stock">
+              <div class="form-field">
+                <label for="transfer-from">From</label>
+                <select id="transfer-from" formControlName="fromWarehouseId">
+                  <option value="">Choose…</option>
+                  @for (level of transferSources(); track level.warehouseId) {
+                    <option [value]="level.warehouseId">{{ level.warehouseName }} ({{ level.available }} available)</option>
+                  }
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="transfer-to">To</label>
+                <select id="transfer-to" formControlName="toWarehouseId">
+                  <option value="">Choose…</option>
+                  @for (level of activeLevels(); track level.warehouseId) { <option [value]="level.warehouseId">{{ level.warehouseName }}</option> }
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="transfer-quantity">Quantity</label>
+                <input id="transfer-quantity" type="number" inputmode="numeric" min="1" max="100000" step="1" formControlName="quantity" />
+              </div>
+              <div class="form-field wide">
+                <label for="transfer-reason">Reason</label>
+                <input id="transfer-reason" type="text" formControlName="reason" [maxlength]="reasonMax" placeholder="e.g. Restock Makati branch" />
+              </div>
+              <div class="wide"><button class="btn btn-primary" type="submit" [disabled]="busy()">Transfer</button></div>
+            </form>
+          </article>
+        }
+      </div>
+    }
+  </div>
+
+  <article class="panel">
+    <div class="panel-header"><div><h2>Stock history</h2><p>The 50 most recent movements, newest first.</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">When</th><th scope="col">Movement</th><th scope="col">Warehouse</th><th scope="col" class="num">Change</th>
+            <th scope="col" class="num">On hand after</th><th scope="col">Reason</th><th scope="col">By</th></tr>
+        </thead>
+        <tbody>
+          @for (t of s.transactions; track t.id) {
+            <tr>
+              <td data-label="When">{{ t.createdAt | date: 'medium' }}</td>
+              <td data-label="Movement">{{ transactionLabels[t.type] }}</td>
+              <td data-label="Warehouse">{{ t.warehouseCode }}</td>
+              <td data-label="Change" class="num">
+                @if (t.onHandChange !== 0) { {{ signed(t.onHandChange) }} }
+                @if (t.reservedChange !== 0) { <small>{{ signed(t.reservedChange) }} reserved</small> }
+              </td>
+              <td data-label="On hand after" class="num">{{ t.onHandAfter }}@if (t.reservedAfter) { <small>{{ t.reservedAfter }} reserved</small> }</td>
+              <td data-label="Reason">{{ t.reason }}@if (t.reference) { <small>{{ t.reference }}</small> }</td>
+              <td data-label="By">{{ t.userName ?? 'System' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="empty">No stock movements yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </article>
+}

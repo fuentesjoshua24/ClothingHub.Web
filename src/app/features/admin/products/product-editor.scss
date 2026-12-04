@@ -1,0 +1,22 @@
+:host { display: block; }
+
+.back { display: inline-block; margin-bottom: 12px; color: var(--color-muted); font-size: 13px; text-decoration: none; }
+.back:hover { color: var(--color-ink); }
+.heading-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.heading-row p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.alert ul { margin: 6px 0 0; padding-left: 18px; }
+.details { display: grid; gap: 16px; }
+.details .wide { grid-column: span 2; }
+.details textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--color-input-border); border-radius: var(--radius);
+  color: var(--color-text); background: var(--color-surface); font: inherit; font-size: 16px; resize: vertical;
+}
+.details textarea:focus { outline: none; border-color: var(--color-ink); box-shadow: var(--focus-ring); }
+.details input:disabled, .details select:disabled, .details textarea:disabled { color: var(--color-muted); background: var(--color-surface-2); }
+.flags { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+
+@media (max-width: 599px) {
+  .details .wide { grid-column: auto; }
+}

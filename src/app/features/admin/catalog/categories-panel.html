@@ -1,0 +1,80 @@
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+
+<div class="toolbar">
+  <p class="hint">Two levels: main categories (Men, Women, …) and their subcategories.</p>
+  <button class="btn btn-primary btn-sm" type="button" (click)="startCreate()" [disabled]="editing() === 'new'">New category</button>
+</div>
+
+@if (editing() !== null) {
+  <form class="editor panel-body" [formGroup]="form" (ngSubmit)="save()" novalidate aria-label="Category form">
+    <h3>{{ editing() === 'new' ? 'New category' : 'Edit category' }}</h3>
+    @if (formError()) { <p class="alert" role="alert">{{ formError() }}</p> }
+    <div class="form-row">
+      <div class="form-field">
+        <label for="category-name">Name</label>
+        <input id="category-name" type="text" formControlName="name" maxlength="100" />
+        @if (form.controls.name.touched && form.controls.name.invalid) { <p class="field-error">Name is required.</p> }
+      </div>
+      <div class="form-field">
+        <label for="category-parent">Parent</label>
+        <select id="category-parent" formControlName="parentId">
+          <option value="">None (main category)</option>
+          @for (parent of parents(); track parent.id) { <option [value]="parent.id">{{ parent.name }}</option> }
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="category-slug">URL slug <span class="optional">(optional)</span></label>
+        <input id="category-slug" type="text" formControlName="slug" maxlength="120" placeholder="Generated from the name" />
+        @if (form.controls.slug.touched && form.controls.slug.invalid) {
+          <p class="field-error">Use lower-case letters, numbers and single hyphens.</p>
+        }
+      </div>
+      <div class="form-field">
+        <label for="category-sort">Sort order</label>
+        <input id="category-sort" type="number" formControlName="sortOrder" min="0" max="10000" />
+      </div>
+    </div>
+    <div class="form-field">
+      <label for="category-description">Description <span class="optional">(optional)</span></label>
+      <input id="category-description" type="text" formControlName="description" maxlength="500" />
+    </div>
+    <label class="checkbox-field" for="category-active">
+      <input id="category-active" type="checkbox" formControlName="isActive" />
+      <span>Active (shown in the store once it has products)</span>
+    </label>
+    <div class="editor-actions">
+      <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save category' }}</button>
+      <button class="btn btn-secondary" type="button" (click)="cancel()">Cancel</button>
+    </div>
+  </form>
+}
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th scope="col">Name</th><th scope="col">Slug</th><th scope="col">Products</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+    </thead>
+    <tbody>
+      @for (category of categories(); track category.id) {
+        <tr [class.child]="category.parentId" [class.selected]="isEditing(category)">
+          <td data-label="Name"><strong>{{ category.name }}</strong></td>
+          <td data-label="Slug"><code>{{ category.slug }}</code></td>
+          <td data-label="Products">{{ category.productCount }}</td>
+          <td data-label="Status">
+            <span class="badge" [class.badge-success]="category.isActive">{{ category.isActive ? 'Active' : 'Inactive' }}</span>
+          </td>
+          <td class="actions">
+            @if (!category.parentId) {
+              <button class="btn btn-secondary btn-sm" type="button" (click)="startCreate(category.id)">Add sub</button>
+            }
+            <button class="btn btn-secondary btn-sm" type="button" (click)="startEdit(category)">Edit</button>
+            <button class="btn btn-danger btn-sm" type="button" (click)="remove(category)">Delete</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5" class="empty">{{ loading() ? 'Loading…' : 'No categories yet.' }}</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,7 +1,8 @@
-.search { flex: 1 1 320px; display: flex; gap: 8px; max-width: 460px; }
+/* min-width: 0 and a small basis keep the search inside a 320px screen (it used to force a sideways scroll). */
+.search { flex: 1 1 240px; min-width: 0; display: flex; gap: 8px; max-width: 460px; }
 .search input {
   flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--color-input-border);
-  border-radius: 8px; background: var(--color-surface-2);
+  border-radius: var(--radius); color: var(--color-text); background: var(--color-surface); font-size: 16px;
 }
 .table-alert { margin: 16px 20px 0; }
 

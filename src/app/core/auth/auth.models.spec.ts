@@ -1,4 +1,4 @@
-import { administrator, customer, superAdministrator } from '../../../testing/test-users';
+import { administrator, customer, productManager, superAdministrator } from '../../../testing/test-users';
 import { formatPhone, fullName, isPhilippineMobile, isStaff, primaryRoleLabel } from './auth.models';
 
 describe('auth models', () => {
@@ -22,11 +22,14 @@ describe('auth models', () => {
     expect(primaryRoleLabel(customer.roles)).toBe('Customer');
     expect(primaryRoleLabel(administrator.roles)).toBe('Administrator');
     expect(primaryRoleLabel(superAdministrator.roles)).toBe('Super administrator');
+    expect(primaryRoleLabel(['Customer', 'Order Manager', 'Finance Manager'])).toBe('Finance Manager, Order Manager');
   });
 
-  it('treats only administrators and super administrators as staff', () => {
-    expect(isStaff(customer.roles)).toBe(false);
-    expect(isStaff(administrator.roles)).toBe(true);
-    expect(isStaff(superAdministrator.roles)).toBe(true);
+  it('treats anyone with a back-office permission as staff', () => {
+    expect(isStaff(customer)).toBe(false);
+    expect(isStaff(administrator)).toBe(true);
+    expect(isStaff(superAdministrator)).toBe(true);
+    expect(isStaff(productManager)).toBe(true);
+    expect(isStaff(null)).toBe(false);
   });
 });

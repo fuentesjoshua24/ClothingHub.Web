@@ -1,0 +1,86 @@
+<header class="page-header">
+  <p class="eyebrow">Reports</p>
+  <h1>Sales report</h1>
+  <p>Orders that were not cancelled, by the Philippine day they were placed (cash on delivery counts before it is collected).
+    Refunds count on the day they were recorded; net = sales − refunds.</p>
+</header>
+
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+<article class="panel">
+  <div class="panel-header">
+    <form class="filters" [formGroup]="form" (ngSubmit)="load()" aria-label="Report period">
+      <div class="form-field"><label for="rp-from">From</label><input id="rp-from" type="date" formControlName="from" /></div>
+      <div class="form-field"><label for="rp-to">To</label><input id="rp-to" type="date" formControlName="to" /></div>
+      <div class="form-field">
+        <label for="rp-group">Group</label>
+        <select id="rp-group" formControlName="grouping">@for (g of groupings; track g) { <option [value]="g">{{ groupingLabels[g] }}</option> }</select>
+      </div>
+      <button class="btn btn-primary" type="submit" [disabled]="loading()">Show</button>
+    </form>
+  </div>
+
+  @if (report(); as r) {
+    <div class="panel-body">
+      <ul class="totals">
+        <li><span>Sales</span><strong>{{ formatPeso(r.totals.sales) }}</strong></li>
+        <li><span>Orders</span><strong>{{ r.totals.orders }}</strong></li>
+        <li><span>Items</span><strong>{{ r.totals.units }}</strong></li>
+        <li><span>Average order</span><strong>{{ formatPeso(r.averageOrderValue) }}</strong></li>
+        <li><span>Refunds</span><strong>{{ formatPeso(r.totals.refunds) }}</strong></li>
+        <li><span>Net</span><strong>{{ formatPeso(r.totals.net) }}</strong></li>
+      </ul>
+      @if (r.totals.orders) {
+        <app-bar-chart [points]="points()" [format]="formatPeso" [caption]="'Sales ' + groupingLabels[r.grouping].toLowerCase()" />
+      }
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Sales {{ groupingLabels[r.grouping].toLowerCase() }}, {{ r.from }} to {{ r.to }}</caption>
+        <thead><tr><th scope="col">Period</th><th scope="col" class="num">Orders</th><th scope="col" class="num">Items</th>
+          <th scope="col" class="num">Sales</th><th scope="col" class="num">Discounts</th><th scope="col" class="num">Shipping</th>
+          <th scope="col" class="num">Refunds</th><th scope="col" class="num">Net</th></tr></thead>
+        <tbody>
+          @for (row of r.rows; track row.period) {
+            <tr [class.empty-row]="!row.orders && !row.refunds">
+              <th scope="row" data-label="Period">{{ label(row.period) }}</th>
+              <td data-label="Orders" class="num">{{ row.orders }}</td>
+              <td data-label="Items" class="num">{{ row.units }}</td>
+              <td data-label="Sales" class="num">{{ formatPeso(row.sales) }}</td>
+              <td data-label="Discounts" class="num">{{ formatPeso(row.discounts) }}</td>
+              <td data-label="Shipping" class="num">{{ formatPeso(row.shipping) }}</td>
+              <td data-label="Refunds" class="num">{{ formatPeso(row.refunds) }}</td>
+              <td data-label="Net" class="num">{{ formatPeso(row.net) }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr><th scope="row" data-label="Period">Total</th><td data-label="Orders" class="num">{{ r.totals.orders }}</td>
+            <td data-label="Items" class="num">{{ r.totals.units }}</td><td data-label="Sales" class="num">{{ formatPeso(r.totals.sales) }}</td>
+            <td data-label="Discounts" class="num">{{ formatPeso(r.totals.discounts) }}</td><td data-label="Shipping" class="num">{{ formatPeso(r.totals.shipping) }}</td>
+            <td data-label="Refunds" class="num">{{ formatPeso(r.totals.refunds) }}</td><td data-label="Net" class="num">{{ formatPeso(r.totals.net) }}</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  } @else if (loading()) {
+    <p class="panel-body hint" role="status">Loading…</p>
+  }
+</article>
+
+<article class="panel">
+  <div class="panel-header"><div><h2>Exports (CSV)</h2><p>Open in Excel or Google Sheets. Each export is recorded in the audit log.</p></div></div>
+  <div class="panel-body exports">
+    @if (canExport()) {
+      <button class="btn btn-secondary" type="button" [disabled]="exporting() !== null" (click)="export('sales')">Sales for this period</button>
+      @if (canExportInventory()) {
+        <button class="btn btn-secondary" type="button" [disabled]="exporting() !== null" (click)="export('inventory')">Stock levels</button>
+      }
+      @if (canExportCustomers()) {
+        <button class="btn btn-secondary" type="button" [disabled]="exporting() !== null" (click)="export('customers')">Customers</button>
+      }
+    } @else {
+      <p class="hint">Exporting needs the “Export reports” permission.</p>
+    }
+  </div>
+</article>

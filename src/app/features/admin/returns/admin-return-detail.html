@@ -1,0 +1,98 @@
+<a class="back-link" routerLink="/admin/returns">← Returns</a>
+
+@if (loading()) {
+  <p class="hint" role="status">Loading…</p>
+} @else if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+} @else if (data(); as d) {
+  <header class="page-header">
+    <p class="eyebrow">Return</p>
+    <h1>{{ d.return.number }}</h1>
+    <p>
+      <span class="badge" [class]="statusClass(d.return.status)">{{ statusLabels[d.return.status] }}</span>
+      Order @if (canViewOrders()) { <a [routerLink]="['/admin/orders', d.return.orderNumber]">{{ d.return.orderNumber }}</a> } @else { {{ d.return.orderNumber }} }
+      · {{ d.customerName }} · requested {{ d.return.requestedAt | date: 'MMM d, y, h:mm a' : '+0800' }}
+    </p>
+  </header>
+
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+
+  @if (showDecide() || showInspect() || showRefund()) {
+    <article class="panel actions-panel"><div class="panel-body">
+      <h2>Next step</h2>
+      @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
+      @if (showDecide()) {
+        <div class="form-field">
+          <label for="decision-note">Note to the customer <span class="optional">(required when not approving)</span></label>
+          <input id="decision-note" type="text" [formControl]="decisionNote" maxlength="500" />
+        </div>
+        <div class="action-buttons">
+          <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="decide(true)">Approve return</button>
+          <button class="btn btn-danger" type="button" [disabled]="busy()" (click)="decide(false)">Don’t approve</button>
+        </div>
+      }
+      @if (showInspect()) {
+        <p class="hint">When the parcel arrives, record each item. Resellable items go back into stock; damaged ones are written off. The customer is refunded either way.</p>
+        <ul class="inspect">
+          @for (item of d.return.items; track item.id) {
+            <li>
+              <span><strong>{{ item.quantity }} × {{ item.productName }}</strong> <small>{{ item.colorName }} / {{ item.sizeLabel }} · {{ item.sku }}</small></span>
+              <span class="choices" role="radiogroup" [attr.aria-label]="'Condition of ' + item.productName">
+                <label><input type="radio" [name]="'cond-' + item.id" [checked]="conditions()[item.id] === 'Restock'" (change)="setCondition(item.id, 'Restock')" /> Resellable</label>
+                <label><input type="radio" [name]="'cond-' + item.id" [checked]="conditions()[item.id] === 'Damaged'" (change)="setCondition(item.id, 'Damaged')" /> Damaged</label>
+              </span>
+            </li>
+          }
+        </ul>
+        <div class="action-buttons"><button class="btn btn-primary" type="button" [disabled]="busy()" (click)="inspect()">Save inspection</button></div>
+      }
+      @if (showRefund()) {
+        <p>Refund due: <strong>{{ formatPeso(d.return.refundAmount) }}</strong> (paid by {{ paymentLabels[d.paymentMethod] }}). Send the money, then record it here.</p>
+        <div class="action-form">
+          <div class="form-field">
+            <label for="refund-method">How it was refunded</label>
+            <select id="refund-method" [formControl]="refundMethod">@for (m of refundMethods; track m) { <option [value]="m">{{ refundLabels[m] }}</option> }</select>
+          </div>
+          <div class="form-field">
+            <label for="refund-ref">Reference number <span class="optional">(not needed for cash)</span></label>
+            <input id="refund-ref" type="text" [formControl]="refundReference" maxlength="100" />
+          </div>
+          <div class="wide"><button class="btn btn-primary" type="button" [disabled]="busy()" (click)="refund()">Record refund</button></div>
+        </div>
+      }
+    </div></article>
+  }
+
+  <div class="columns">
+    <article class="panel"><div class="panel-body">
+      <h2>Items</h2>
+      <ul class="items">
+        @for (item of d.return.items; track item.id) {
+          <li>
+            @if (item.imageUrl) { <img [src]="mediaUrl(item.imageUrl)" alt="" /> } @else { <span class="noimg" aria-hidden="true"></span> }
+            <span class="name"><strong>{{ item.productName }}</strong><small>{{ item.colorName }} / {{ item.sizeLabel }} · {{ item.sku }}@if (item.condition) { · {{ item.condition === 'Restock' ? 'restocked' : 'written off' }} }</small></span>
+            <span class="qty">{{ formatPeso(item.unitPrice) }} × {{ item.quantity }}</span>
+            <span class="amount">{{ item.refundAmount ? formatPeso(item.refundAmount) : '—' }}</span>
+          </li>
+        }
+      </ul>
+      <p><strong>Reason:</strong> {{ reasonLabels[d.return.reason] }}</p>
+      @if (d.return.customerNote) { <p class="hint">“{{ d.return.customerNote }}”</p> }
+      @if (d.return.staffNote) { <p class="hint">Our note: {{ d.return.staffNote }}</p> }
+    </div></article>
+    <div class="side">
+      <article class="panel"><div class="panel-body">
+        <h2>Customer</h2>
+        <p>{{ d.customerName }}</p>
+        <p class="hint">{{ d.email }} · {{ formatPhone(d.phone) }}</p>
+      </div></article>
+      <article class="panel"><div class="panel-body">
+        <h2>Refund</h2>
+        @for (f of d.refunds; track f.createdAt) {
+          <p><strong>{{ formatPeso(f.amount) }}</strong> · {{ refundLabels[f.method] }}@if (f.reference) { · {{ f.reference }} }</p>
+          <p class="hint">{{ f.staffName }} · {{ f.createdAt | date: 'MMM d, y, h:mm a' : '+0800' }}</p>
+        } @empty { <p class="hint">Not refunded yet.</p> }
+      </div></article>
+    </div>
+  </div>
+}

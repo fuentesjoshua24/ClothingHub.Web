@@ -2,20 +2,22 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { DatePipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { AdminAccessService } from '../../../core/admin/admin-access.service';
 import { AdminUsersService } from '../../../core/admin/admin-users.service';
 import {
   AccountStatus,
   AccountStatuses,
   ApiUser,
-  ASSIGNABLE_ROLES,
   primaryRoleLabel,
   formatPhone,
   fullName,
   ResetLinkResponse,
+  roleLabel,
   Roles,
-  STAFF_ROLES,
+  staffRoles,
 } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
+import { Permissions, RoleInfo } from '../../../core/auth/permissions';
 import { apiErrorMessage } from '../../../core/http/api-error';
 
 const PAGE_SIZE = 20;
@@ -45,11 +47,14 @@ export function suspensionEnd(localDate: string): string {
 })
 export class AdminUsers implements OnInit {
   private readonly admin = inject(AdminUsersService);
+  private readonly access = inject(AdminAccessService);
   private readonly auth = inject(AuthService);
 
   readonly statuses = AccountStatuses;
-  readonly assignableRoles = ASSIGNABLE_ROLES;
+  /** Staff roles a super administrator can assign (every role except Customer), loaded from the API. */
+  readonly assignableRoles = signal<RoleInfo[]>([]);
   readonly roleLabel = primaryRoleLabel;
+  readonly singleRoleLabel = roleLabel;
   readonly fullName = fullName;
   readonly formatPhone = formatPhone;
 
@@ -65,6 +70,14 @@ export class AdminUsers implements OnInit {
     this.auth.currentUser();
     return this.auth.hasRole(Roles.SuperAdministrator);
   });
+  readonly canManageAccounts = computed(() => {
+    this.auth.currentUser();
+    return this.auth.hasPermission(Permissions.UserManage);
+  });
+  readonly canAssignRoles = computed(() => {
+    this.auth.currentUser();
+    return this.auth.hasPermission(Permissions.UserAssignRole);
+  });
 
   readonly selected = signal<ApiUser | null>(null);
   readonly busy = signal(false);
@@ -77,13 +90,26 @@ export class AdminUsers implements OnInit {
 
   ngOnInit(): void {
     void this.load(1);
+    if (this.canAssignRoles()) void this.loadRoles();
   }
 
-  /** Self-management is refused, and only super administrators manage staff accounts. */
+  /**
+   * Self-management is refused, only super administrators manage staff accounts (any role besides Customer),
+   * and there must be something this user is allowed to do.
+   */
   canManage(user: ApiUser): boolean {
     if (user.id === this.currentUserId()) return false;
-    const isStaff = user.roles.some((role) => (STAFF_ROLES as readonly string[]).includes(role));
-    return !isStaff || this.isSuperAdmin();
+    if (!this.canManageAccounts() && !this.canAssignRoles()) return false;
+    return staffRoles(user.roles).length === 0 || this.isSuperAdmin();
+  }
+
+  private async loadRoles(): Promise<void> {
+    try {
+      const roles = await firstValueFrom(this.access.roles());
+      this.assignableRoles.set(roles.filter((role) => role.name !== Roles.Customer));
+    } catch {
+      this.assignableRoles.set([]);
+    }
   }
 
   async load(page: number): Promise<void> {
@@ -114,7 +140,7 @@ export class AdminUsers implements OnInit {
     this.resetLink.set(null);
     this.statusControl.setValue(user.status);
     this.suspendUntilControl.setValue(defaultSuspensionDate());
-    this.roleSelection.set(user.roles.filter((role) => (ASSIGNABLE_ROLES as readonly string[]).includes(role)));
+    this.roleSelection.set(staffRoles(user.roles));
   }
 
   onRoleChange(role: string, event: Event): void {

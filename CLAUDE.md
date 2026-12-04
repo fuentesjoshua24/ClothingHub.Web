@@ -25,6 +25,13 @@ was ported from LoginTemplate (IConnect / BattleGrounds) and adapted for a store
    in controllers or components. **The API computes every price, discount, shipping fee and stock check**; the
    web app only displays them.
 6. New feature = new tests in both repositories.
+7. **Any change to the database or a flow ships with both of these, in the same change:**
+   - `docs/UML.md` updated (ER, state and sequence diagrams, flow → tables matrix, "last updated" line), copied to both
+     repositories, and every Mermaid block still parses.
+   - The deploy script regenerated with `ClothingHub.API/deploy/generate-migration-script.ps1` (never
+     `dotnet ef migrations script` alone: it lacks the SET options) and tested with `sqlcmd -b`: twice on an empty
+     database and once on the local `clothinghub_db`, no errors. The owner runs this script on production by hand.
+   Raw SQL in a migration that touches columns added in the same migration goes through `EXEC(N'...')`.
 
 ## 2. Stack
 
@@ -44,11 +51,17 @@ Do not add packages for what the framework already does (validation, mapping, me
 
 ## 3. Accounts, roles and sessions
 
-* Roles (Batch 0): **Customer** (every account), **Administrator**, **SuperAdministrator** (`RoleDefaults`, fixed
-  ids). Policies: `Administrator` = Administrator or SuperAdministrator; `SuperAdministrator` = only that role.
-  Batch 1 adds permission-based staff roles (PRD §3.5); new back-office endpoints then use permission policies.
+* Access is **permission-based** (PRD §3.5). Every back-office endpoint has `[Authorize(Policy = Permissions.X)]`
+  (each code in `Permissions` is a policy); controllers under `/api/admin` also carry `Policies.BackOffice`. Never
+  check role names for access. Permissions are loaded from the database per request (`OnTokenValidated`), so role
+  permission edits apply immediately; role *membership* changes bump `SessionVersion`.
+* Roles are data: system roles **Customer** and **SuperAdministrator** are fixed (`RoleDefaults`); seeded staff
+  roles are editable; `USER_ASSIGN_ROLE` is reserved to SuperAdministrator (`Permissions.Reserved`). A new module
+  adds its permission codes to `Permissions.All` and a migration (and grants them to SuperAdministrator).
 * Nobody manages their own account through admin endpoints; only a super administrator manages accounts that
-  hold an administrative role (`IUserService.EnsureCanManageAsync`).
+  hold any staff role (`IUserService.EnsureCanManageAsync`).
+* Administrative changes record an audit entry with `IAuditTrail.Record(...)` **before** the same `SaveChanges`
+  (never a separate save). Never put secrets (reset links, tokens) in audit summaries.
 * `AccountStatus`: Active, Suspended (with `SuspendedUntil`), Banned, Deactivated. `UserRules.CanSignIn`
   (SQL expression + in-memory twin) is the single definition of "may sign in / keep using a token".
 * Customers sign in with **email** (unique, stored trimmed + lower-case). Profile: first name, last name, optional
@@ -83,8 +96,63 @@ Do not add packages for what the framework already does (validation, mapping, me
 * Columns with database defaults use `.HasDefaultValue(x).ValueGeneratedNever()` (`RegisterSqlTests`).
 * SQL Server uses `EnableRetryOnFailure`: write related rows in a **single `SaveChanges`**; use idempotency keys
   and `rowversion` / atomic conditional updates for concurrent writes (stock, orders, coupons, payments).
-* Order lines keep snapshots (name, SKU, colour, size, unit price). Stock never changes without an inventory
-  transaction row.
+* Order lines keep snapshots (name, SKU, colour, size, unit price).
+* Inventory (PRD §5): every stock change goes through `InventoryService`, which checks the pure
+  `Domain/Inventory/InventoryRules`, changes the `InventoryLevel` and adds an `InventoryTransaction` in **one**
+  `SaveChanges`, retrying on `rowversion` conflicts. Never update `OnHand`/`Reserved` anywhere else, never remove
+  reserved stock, and never delete warehouses, movements or variants with stock history. Checkout (Batch 6) uses
+  `ReserveAsync` / `CommitAsync` / `ReleaseAsync`; `ReservationExpiryService` expires holds. The storefront shows
+  stock status only (exact count only when low); the low-stock threshold is the variant override or the store setting.
+* Cart (PRD §6.4): `CartService` owns resolution (guest cookie token → SHA-256 hash, or the signed-in user), the
+  lazy merge after sign-in, and re-pricing/stock checks on every read (`Domain/Shopping/CartRules`). The controller
+  only sets or clears the `clothinghub_cart` cookie (`AppCookies`). Never trust prices or totals from the client;
+  never store the raw guest token. Account endpoints (`/api/account/*`) always use `User.GetUserId()`; another
+  customer's address id is a 404. Region codes come from `PhilippineRegions`; never branch on a region name.
+* Orders (PRD §6.5, §7): `OrderService.PlaceAsync` is the only way to create an order: one SaveChanges with the order,
+  snapshot items, address, payment, first status row, stock taken through `IInventoryService.StageSaleAsync` (which
+  never saves itself) and the emptied cart; a `DbUpdateException` retries the whole step. Refuse (409) when the bag
+  changed or `expectedTotal` differs. Status changes only through `OrderStateMachine` and always add an
+  `OrderStatusChange`. Orders, items and payments are never deleted. Guest order access uses the hashed link token,
+  sent in the `X-Order-Token` header (never a query string). Online payments are "Paid" only from a verified webhook.
+* Order operations go through `OrderOperationsService`: the API decides which actions are valid (`ManualNext`,
+  `CanShip`, `CanCancel`) and the web app only shows them. Cancelling restocks through
+  `IInventoryService.StageRestockAsync` in the same save. Dates in filters and CSV are Philippine time
+  (`OrderRules.PhilippineDayStartUtc`); every CSV value goes through `OrderRules.CsvField`.
+* Discounts (PRD §8): all coupon math is in `Domain/Pricing/PricingCalculator` (round half away from zero, discount
+  spread over eligible lines). `ICouponService.EvaluateAsync` loads the facts; the bag, the quote and order placement
+  all use it. Usage is counted only inside `OrderService.PlaceAsync`'s save and released when an order is cancelled.
+* Returns (PRD §7.4): only through `ReturnService` and `Domain/Returns/ReturnRules`; restock happens only at inspection
+  (`IInventoryService.StageReturnAsync`); refunds are recorded `Refund` rows (never deleted) and drive the payment and
+  order statuses.
+* Reviews (PRD §9): only through `ReviewService` and `Domain/Engagement/ReviewRules`. `Product.RatingAverage`/`RatingCount`
+  are derived: never set them directly; `RecomputeRatingAsync` rewrites them from approved reviews after every change.
+* Notifications (PRD §13): `INotificationService.Stage` adds the row to the caller's save (never a separate save). Which
+  order steps are announced and what notifications and emails say (payment method, amount due/received, totals) is
+  `Domain/Orders/OrderMessages` only. Emails are sent after the save, best effort; never put staff notes or a guest's
+  order token in a status email.
+* Reports (PRD §12): definitions (Philippine days, what counts as a sale, periods, ranges) live only in
+  `Domain/Reports/ReportRules`; `ReportService` queries. Dashboard sections are filled per permission — never return a
+  section the caller cannot see. Every CSV export goes through `OrderRules.CsvField` and is audited (`report.export`).
+* SEO (PRD Q7): no SSR. `src/seo.ts` (pure, escaped) + the Worker write head tags from `GET /api/store/seo`; a new public
+  page type needs a case in `SeoService.PageAsync`, `isSeoPath` and `run_worker_first` in `wrangler.jsonc`.
+* Deployment: production never migrates on startup; ship schema changes with the idempotent script
+  (`deploy/clothinghub-migrations.sql`, see docs/DEPLOYMENT.md). Responses under private API prefixes are `no-store`
+  (`SecurityHeadersMiddleware`).
+* CMS content (PRD §10): page bodies are Markdown rendered by `shared/markdown` (parsed to data, bound as text) —
+  never use `innerHTML` or bypass sanitising for store content. Links must pass `ContentRules.IsSafeLink` /
+  `isSafeLink` (store path or https only).
+* Catalogue: customers buy **variants** (product × colour × size, unique SKU), never the parent product. Pure rules
+  (slugs, SKUs, prices, status transitions, publish checks) live in `Domain/Catalog/CatalogRules.cs` with unit
+  tests. Products are archived, never deleted; a live (Active) product must keep passing the publish checks.
+  Reference data in use (categories, brands, colours, sizes) is never deleted (409).
+* Images: never in SQL Server. Store through `IImageStorage` (key + metadata in `product_images`), accept only
+  JPEG/PNG/WebP detected from the bytes (`ImageStorage.Detect`), ≤ 5 MB, served from `/api/media/*`. Delete the file
+  only after the row is gone.
+* Storefront (`/api/store/*`, anonymous): every query starts from `StoreCatalogService.IsLive` (Active product,
+  active category and main category, active or no brand, at least one active variant). Prices shown are the
+  stored `Product.MinPrice`/`MaxPrice`, refreshed by `ProductService` on every product save (`CatalogRules.PriceRange`);
+  never compute them in the browser. SQL Server cannot aggregate expressions that mix a subquery's columns with
+  outer columns, so keep such values denormalized rather than in `Min(x ?? outer)` queries.
 * Development applies migrations on startup; production never does.
 * Security events go through `SecurityLog` (`[LoggerMessage]`, EventIds 5001–5099). Log ids, never passwords,
   tokens, email addresses or phone numbers.
@@ -94,8 +162,10 @@ Do not add packages for what the framework already does (validation, mapping, me
 * Standalone components, `ChangeDetectionStrategy.OnPush`, `inject()`, signals/`computed()`,
   `input()`/`output()`, `@if/@for/@switch`. No NgModules, no constructor injection, no `any`.
 * Typed `nonNullable` reactive forms. Validators mirror the API rules; the API stays authoritative.
-* Every route lazy-loads its component and sets a `title` (`… · ClothingHub`). Guards: `authGuard`, `roleGuard`
-  (`data.roles`, use `STAFF_ROLES` for back-office pages), `guestGuard`. The storefront is public; only account,
+* Every route lazy-loads its component and sets a `title` (`… · ClothingHub`). Guards: `authGuard`,
+  `permissionGuard` (`data.permissions` = any of these codes from `core/auth/permissions.ts`; none = any staff
+  permission), `guestGuard`. Each back-office page has a permission and a matching `ADMIN_NAV_ITEMS` entry; buttons
+  for actions the user lacks are hidden (`AuthService.hasPermission`). The storefront is public; only account,
   checkout-as-customer and `/admin` pages need guards.
 * Layouts: `StoreLayout` (public header/footer) for the storefront and account; `AdminShell` (sidebar + top bar)
   for `/admin`.

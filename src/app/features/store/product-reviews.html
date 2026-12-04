@@ -1,0 +1,119 @@
+<section class="reviews" aria-labelledby="reviews-title">
+  <h2 id="reviews-title">Reviews</h2>
+
+  @if (data(); as d) {
+    <div class="summary">
+      @if (d.summary.average !== null) {
+        <div class="average">
+          <p class="score">{{ d.summary.average.toFixed(1) }}</p>
+          <app-star-rating [rating]="d.summary.average" />
+          <p class="hint">{{ d.summary.count }} verified review{{ d.summary.count === 1 ? '' : 's' }}</p>
+        </div>
+        <ul class="bars" aria-label="Rating breakdown">
+          @for (bar of bars(); track bar.stars) {
+            <li>
+              <span class="bar-label">{{ bar.stars }} star{{ bar.stars === 1 ? '' : 's' }}</span>
+              <span class="bar" aria-hidden="true"><span [style.width.%]="bar.percent"></span></span>
+              <span class="bar-count">{{ bar.count }}</span>
+            </li>
+          }
+        </ul>
+        @if (fitSummary(); as fit) { <p class="fit-summary"><strong>Fit:</strong> most say {{ fit }}</p> }
+      } @else {
+        <p class="hint">No reviews yet. Reviews come from customers who received this product.</p>
+      }
+    </div>
+
+    <div class="write">
+      @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+      @if (d.me.myReview; as mine) {
+        <p class="hint">Your review “{{ mine.title }}”: <strong>{{ statusLabels[mine.status] }}</strong>
+          @if (mine.moderationNote) { — {{ mine.moderationNote }} }
+          · <a routerLink="/account/reviews">My reviews</a></p>
+      } @else if (!d.me.signedIn) {
+        <p class="hint"><a routerLink="/login" [queryParams]="{ returnUrl: '/p/' + slug() }">Sign in</a> to review a product you bought.</p>
+      } @else if (d.me.canReview) {
+        @if (!writing()) {
+          <button class="btn btn-secondary" type="button" (click)="writing.set(true)">Write a review</button>
+        } @else {
+          <form class="review-form" [formGroup]="form" (ngSubmit)="submit()" aria-label="Write a review" novalidate>
+            @if (formError()) { <p class="alert" role="alert">{{ formError() }}</p> }
+            <fieldset class="stars-input">
+              <legend>Your rating</legend>
+              @for (n of [1, 2, 3, 4, 5]; track n) {
+                <label class="star-choice" [class.on]="(form.controls.rating.value ?? 0) >= n">
+                  <input type="radio" name="review-rating" [value]="n" [checked]="form.controls.rating.value === n" (change)="setRating(n)" />
+                  <span aria-hidden="true">★</span><span class="sr-only">{{ n }} star{{ n === 1 ? '' : 's' }}</span>
+                </label>
+              }
+              @if (form.controls.rating.value; as chosen) { <span class="chosen">{{ chosen }} of 5</span> }
+            </fieldset>
+            <div class="form-field">
+              <label for="review-title">Title</label>
+              <input id="review-title" type="text" formControlName="title" [maxlength]="titleMax" />
+            </div>
+            <div class="form-field">
+              <label for="review-body">Your review</label>
+              <textarea id="review-body" rows="5" formControlName="body" [maxlength]="bodyMax"></textarea>
+              <small class="hint">{{ form.controls.body.value.length }} / {{ bodyMax }}</small>
+            </div>
+            <div class="form-field">
+              <label for="review-fit">How did it fit? <span class="optional">(optional)</span></label>
+              <select id="review-fit" formControlName="fit">
+                <option value="">Prefer not to say</option>
+                @for (f of fits; track f) { <option [value]="f">{{ fitLabels[f] }}</option> }
+              </select>
+            </div>
+            <p class="hint">Reviews show your first name and last initial, and are checked before they appear.</p>
+            <div class="actions">
+              <button class="btn btn-primary" type="submit" [disabled]="busy()">Send review</button>
+              <button class="btn btn-secondary" type="button" (click)="writing.set(false)">Cancel</button>
+            </div>
+          </form>
+        }
+      } @else if (d.me.reason) {
+        <p class="hint">{{ d.me.reason }}</p>
+      }
+    </div>
+
+    @if (d.summary.count) {
+      <div class="list-head">
+        <label for="review-sort">Sort</label>
+        <select id="review-sort" [value]="sort()" (change)="changeSort($event)">
+          @for (s of sorts; track s.id) { <option [value]="s.id">{{ s.label }}</option> }
+        </select>
+      </div>
+      @if (voteError()) { <p class="alert" role="alert">{{ voteError() }}</p> }
+      <ul class="review-list">
+        @for (r of items(); track r.id) {
+          <li class="review">
+            <app-star-rating [rating]="r.rating" />
+            <h3>{{ r.title }}</h3>
+            <p class="meta">{{ r.authorName }} · <span class="verified">Verified buyer</span> · {{ r.createdAt | date: 'MMM d, y' : '+0800' }}
+              @if (r.fit) { · {{ fitLabels[r.fit] }} }</p>
+            <p class="body">{{ r.body }}</p>
+            @if (r.staffReply) {
+              <div class="reply"><p class="reply-from">Reply from ClothingHub</p><p>{{ r.staffReply }}</p></div>
+            }
+            <p class="helpful">
+              @if (r.helpfulCount) { <span>{{ r.helpfulCount }} found this helpful</span> }
+              @if (d.me.signedIn && !r.isMine) {
+                @if (r.votedByMe) {
+                  <span class="voted">You found this helpful</span>
+                } @else {
+                  <button class="link-button" type="button" (click)="helpful(r)">Helpful</button>
+                }
+              }
+            </p>
+          </li>
+        }
+      </ul>
+      @if (hasMore()) {
+        <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page() + 1, true)">More reviews</button>
+      }
+    }
+  } @else if (loading()) {
+    <p class="hint" role="status">Loading reviews…</p>
+  }
+  @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+</section>

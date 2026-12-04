@@ -96,6 +96,7 @@
         <p class="alert alert-success" role="status">{{ actionMessage() }}</p>
       }
 
+      @if (canManageAccounts()) {
       <section aria-labelledby="status-title">
         <h3 id="status-title">Account status</h3>
         <p class="hint">Suspended, banned and deactivated accounts are signed out immediately and cannot sign in.</p>
@@ -140,16 +141,18 @@
         }
       </section>
 
-      @if (isSuperAdmin()) {
+      }
+
+      @if (canAssignRoles()) {
         <section aria-labelledby="roles-title">
           <h3 id="roles-title">Roles</h3>
           <p class="hint">Every account is a Customer. Changing roles signs the user out so their new access applies.</p>
           <div class="row">
-            @for (role of assignableRoles; track role) {
+            @for (role of assignableRoles(); track role.id) {
               <label class="checkbox-field">
-                <input type="checkbox" [checked]="roleSelection().includes(role)"
-                  (change)="onRoleChange(role, $event)" />
-                <span>{{ role === 'SuperAdministrator' ? 'Super administrator' : role }}</span>
+                <input type="checkbox" [checked]="roleSelection().includes(role.name)"
+                  (change)="onRoleChange(role.name, $event)" />
+                <span>{{ singleRoleLabel(role.name) }}</span>
               </label>
             }
             <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="saveRoles(user)">Save roles</button>

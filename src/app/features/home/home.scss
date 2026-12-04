@@ -12,6 +12,24 @@ h1 {
 .lede { max-width: 520px; margin: 0; color: var(--color-text); font-size: clamp(15px, 2vw, 17px); line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 
+.section { max-width: var(--content-max); margin: 0 auto; padding: 48px clamp(16px, 4vw, 40px) 0; }
+.section h2 { margin: 0 0 18px; color: var(--color-heading); font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.section-head a { font-size: 13px; }
+
+.category-grid, .product-grid { display: grid; gap: 24px 16px; margin: 0; padding: 0; list-style: none; }
+.category-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.category-tile { position: relative; display: grid; place-items: end start; aspect-ratio: 4 / 5; overflow: hidden; background: var(--color-surface-2); border: 1px solid var(--color-border); text-decoration: none; }
+.category-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.category-tile span {
+  position: relative; margin: 12px; padding: 8px 14px; color: var(--color-ink); background: var(--color-surface);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+}
+
 .notice {
   max-width: var(--content-max); margin: 0 auto; padding: 40px clamp(16px, 4vw, 40px) 0;
   display: grid; gap: 8px;
@@ -22,4 +40,32 @@ h1 {
 @media (max-width: 599px) {
   .hero-actions { width: 100%; }
   .hero-actions .btn { flex: 1 1 100%; }
+}
+
+/* Campaign banners (Batch 9). Text sits on a surface panel, so contrast never depends on the photo. */
+.banner-hero { position: relative; display: grid; min-height: clamp(320px, 55vw, 560px); align-items: end; overflow: hidden; background: var(--color-accent-soft); border-bottom: 1px solid var(--color-border); }
+.banner-hero.no-image { min-height: 0; padding-top: clamp(24px, 6vw, 64px); }
+.banner-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.banner-copy {
+  position: relative; max-width: 560px; margin: clamp(16px, 4vw, 40px); padding: clamp(16px, 3vw, 28px);
+  display: grid; gap: 12px; justify-items: start; background: var(--color-surface);
+}
+.banner-copy h2 { margin: 0; color: var(--color-heading); font-size: clamp(26px, 5vw, 44px); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
+.banner-steps {
+  position: absolute; right: clamp(16px, 4vw, 40px); bottom: clamp(16px, 4vw, 40px); display: flex; align-items: center; gap: 8px;
+  padding: 4px 8px; background: var(--color-surface); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.step { width: 36px; height: 36px; border: 1px solid var(--color-border); color: var(--color-ink); background: var(--color-surface); font-size: 20px; line-height: 1; cursor: pointer; }
+.step:hover { border-color: var(--color-ink); }
+.banner-strip { position: relative; display: grid; min-height: 220px; align-items: center; overflow: hidden; background: var(--color-accent-soft); border: 1px solid var(--color-border); }
+.banner-strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.banner-strip .banner-copy { margin: 16px; }
+.banner-strip .strip-title { margin: 0; font-size: clamp(20px, 3vw, 28px); letter-spacing: -0.01em; text-transform: none; }
+.banner-strip p { margin: 0; color: var(--color-text); font-size: 14px; }
+.section-lede { margin: -10px 0 18px; color: var(--color-muted); font-size: 14px; }
+
+@media (max-width: 599px) {
+  .banner-hero { align-items: end; }
+  .banner-copy { margin: 12px; }
+  .banner-steps { position: static; justify-self: end; margin: 0 12px 12px; }
 }

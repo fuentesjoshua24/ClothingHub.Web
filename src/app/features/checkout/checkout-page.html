@@ -1,0 +1,150 @@
+<section class="checkout" aria-labelledby="checkout-title">
+  <a class="back-link" routerLink="/cart">← Back to bag</a>
+  <h1 id="checkout-title">Checkout</h1>
+
+  @if (loading()) {
+    <p class="hint" role="status">Loading…</p>
+  } @else if (quote()?.lines?.length === 0) {
+    <div class="empty">
+      <p>Your bag is empty.</p>
+      <a class="btn btn-primary" routerLink="/shop">Start shopping</a>
+    </div>
+  } @else {
+    <div class="layout">
+      <div class="steps">
+        <section class="panel step" aria-labelledby="step-contact">
+          <div class="panel-body">
+            <h2 id="step-contact"><span class="num">1</span> Contact</h2>
+            @if (user(); as u) {
+              <p>We will send the order confirmation to <strong>{{ u.email }}</strong>.</p>
+            } @else {
+              <div class="form-field">
+                <label for="checkout-email">Email</label>
+                <input id="checkout-email" type="email" [formControl]="email" autocomplete="email" maxlength="256" placeholder="you@example.com" />
+              </div>
+              <p class="hint">Checking out as a guest. <a routerLink="/login" [queryParams]="{ returnUrl: '/checkout' }">Sign in</a> to use your saved addresses.</p>
+            }
+          </div>
+        </section>
+
+        <section class="panel step" aria-labelledby="step-address">
+          <div class="panel-body">
+            <h2 id="step-address"><span class="num">2</span> Delivery address</h2>
+            @if (saved().length) {
+              <div class="choices" role="radiogroup" aria-labelledby="step-address">
+                @for (a of saved(); track a.id) {
+                  <label class="choice" [class.selected]="addressChoice() === a.id">
+                    <input type="radio" name="address" [checked]="addressChoice() === a.id" (change)="chooseAddress(a.id)" />
+                    <span>
+                      <strong>{{ a.recipientName }}</strong> · {{ formatPhone(a.phone) }}
+                      @if (a.isDefault) { <span class="badge">Default</span> }
+                      <small>{{ formatAddress(a) }}</small>
+                    </span>
+                  </label>
+                }
+                <label class="choice" [class.selected]="addressChoice() === 'new'">
+                  <input type="radio" name="address" [checked]="addressChoice() === 'new'" (change)="chooseAddress('new')" />
+                  <span><strong>Use a new address</strong></span>
+                </label>
+              </div>
+            }
+            @if (addressChoice() === 'new') {
+              <app-address-fields [form]="addressForm" [regions]="regions()" prefix="ship" />
+              @if (user()) {
+                <label class="checkbox-field save-address"><input type="checkbox" [formControl]="saveAddress" /> Save this address to my account</label>
+              }
+            }
+          </div>
+        </section>
+
+        <section class="panel step" aria-labelledby="step-delivery">
+          <div class="panel-body">
+            <h2 id="step-delivery"><span class="num">3</span> Delivery option</h2>
+            @if (!region()) {
+              <p class="hint">Choose your region to see delivery options.</p>
+            } @else if (quote()?.shippingOptions?.length) {
+              <div class="choices" role="radiogroup" aria-labelledby="step-delivery">
+                @for (o of quote()!.shippingOptions; track o.id) {
+                  <label class="choice" [class.selected]="rateId() === o.id">
+                    <input type="radio" name="rate" [checked]="rateId() === o.id" (change)="chooseRate(o.id)" />
+                    <span>
+                      <strong>{{ o.name }}</strong>
+                      <small>{{ o.deliveryEstimate }}</small>
+                    </span>
+                    <span class="fee">
+                      @if (o.isFree) { <strong>Free</strong> @if (o.baseFee) { <s><span class="sr-only">was </span>{{ formatPeso(o.baseFee) }}</s> } }
+                      @else { {{ formatPeso(o.fee) }} }
+                    </span>
+                  </label>
+                }
+              </div>
+            } @else if (!quoting()) {
+              <p class="hint">We do not deliver to this region yet.</p>
+            }
+          </div>
+        </section>
+
+        <section class="panel step" aria-labelledby="step-payment">
+          <div class="panel-body">
+            <h2 id="step-payment"><span class="num">4</span> Payment</h2>
+            @if (quote()?.paymentMethods?.length) {
+              <div class="choices" role="radiogroup" aria-labelledby="step-payment">
+                @for (p of quote()!.paymentMethods; track p.method) {
+                  <label class="choice" [class.selected]="payment() === p.method" [class.unavailable]="!p.available">
+                    <input type="radio" name="payment" [checked]="payment() === p.method" [disabled]="!p.available"
+                      (change)="choosePayment(p.method)" />
+                    <span><strong>{{ p.name }}</strong><small>{{ p.description }}</small></span>
+                    @if (!p.available && p.unavailableReason) { <span class="badge soon">{{ p.unavailableReason }}</span> }
+                  </label>
+                }
+              </div>
+            }
+            @if (quote() && !hasPayment()) {
+              <p class="hint">No payment method is available right now.</p>
+            }
+          </div>
+        </section>
+      </div>
+
+      <aside class="summary panel" aria-label="Order summary">
+        <div class="panel-body">
+          <h2>Order summary</h2>
+          @if (quote(); as q) {
+            <ul class="lines">
+              @for (line of q.lines; track line.id) {
+                <li>
+                  @if (line.imageUrl) { <img [src]="mediaUrl(line.imageUrl)" alt="" /> } @else { <span class="noimg" aria-hidden="true"></span> }
+                  <span class="line-name">{{ line.productName }}<small>{{ line.colorName }} / {{ line.sizeLabel }} × {{ line.quantity }}</small>
+                    @if (line.message) { <small class="issue">{{ line.message }}</small> }</span>
+                  <span class="line-total">{{ line.lineTotal ? formatPeso(line.lineTotal) : '—' }}</span>
+                </li>
+              }
+            </ul>
+            <dl class="totals">
+              <div><dt>Subtotal</dt><dd>{{ formatPeso(q.subtotal) }}</dd></div>
+              @if (q.coupon; as c) {
+                @if (c.applies && q.discount) { <div class="discount"><dt>Code {{ c.code }}</dt><dd>−{{ formatPeso(q.discount) }}</dd></div> }
+                @if (c.applies && c.freeShipping) { <div class="discount"><dt>Code {{ c.code }}</dt><dd>Free shipping</dd></div> }
+              }
+              <div><dt>Delivery</dt><dd>{{ q.shippingFee === null ? '—' : q.shippingFee === 0 ? 'Free' : formatPeso(q.shippingFee) }}</dd></div>
+              <div class="grand"><dt>Total</dt><dd>{{ q.total === null ? '—' : formatPeso(q.total) }}</dd></div>
+            </dl>
+            @if (q.coupon && !q.coupon.applies) {
+              <p class="coupon-note" role="status">Code {{ q.coupon.code }} is not applied: {{ q.coupon.message }} <a routerLink="/cart">Change it in your bag</a></p>
+            }
+            @if (q.problems.length) {
+              <ul class="problems" role="status">
+                @for (p of q.problems; track p) { <li>{{ p }}</li> }
+              </ul>
+            }
+          }
+          @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+          <button class="btn btn-primary place" type="button" [disabled]="!canPlace()" (click)="place()">
+            {{ placing() ? 'Placing order…' : 'Place order' }}
+          </button>
+          <p class="hint">By placing your order you agree to our <a routerLink="/terms">Terms &amp; Privacy</a>.</p>
+        </div>
+      </aside>
+    </div>
+  }
+</section>

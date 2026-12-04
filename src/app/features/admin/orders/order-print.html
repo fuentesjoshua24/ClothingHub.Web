@@ -1,0 +1,78 @@
+<main class="sheet">
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  } @else if (data(); as d) {
+    <div class="toolbar no-print">
+      <button class="btn btn-primary" type="button" (click)="print()">Print</button>
+    </div>
+    <header class="doc-head">
+      <div>
+        <p class="brand">ClothingHub</p>
+        <h1>{{ packingSlip ? 'Packing slip' : 'Invoice' }}</h1>
+      </div>
+      <dl class="meta">
+        <div><dt>Order</dt><dd>{{ d.order.number }}</dd></div>
+        <div><dt>Placed</dt><dd>{{ d.order.placedAt | date: 'MMM d, y' : '+0800' }}</dd></div>
+        @if (!packingSlip) { <div><dt>Payment</dt><dd>{{ methodLabels[d.order.paymentMethod] }} · {{ paymentLabels[d.order.paymentStatus] }}</dd></div> }
+        <div><dt>Delivery</dt><dd>{{ d.order.shippingMethodName }}</dd></div>
+      </dl>
+    </header>
+
+    <section class="addresses">
+      <div>
+        <h2>Ship to</h2>
+        <p><strong>{{ d.order.shippingAddress.recipientName }}</strong></p>
+        <p>{{ d.order.shippingAddress.line1 }}</p>
+        @if (d.order.shippingAddress.line2) { <p>{{ d.order.shippingAddress.line2 }}</p> }
+        <p>{{ d.order.shippingAddress.barangay }}, {{ d.order.shippingAddress.city }}</p>
+        <p>@if (d.order.shippingAddress.province) { {{ d.order.shippingAddress.province }}, }{{ d.order.shippingAddress.regionName }} {{ d.order.shippingAddress.postalCode }}</p>
+        <p>{{ formatPhone(d.order.shippingAddress.phone) }}</p>
+      </div>
+      @if (!packingSlip) {
+        <div>
+          <h2>Customer</h2>
+          <p>{{ d.customerName ?? d.order.shippingAddress.recipientName }}</p>
+          <p>{{ d.order.email }}</p>
+          <p>{{ formatPhone(d.order.phone) }}</p>
+        </div>
+      }
+    </section>
+
+    <table>
+      <thead>
+        <tr>
+          @if (packingSlip) { <th scope="col" class="check"><span class="sr-only">Packed</span></th> }
+          <th scope="col">Item</th><th scope="col">SKU</th><th scope="col" class="num">Qty</th>
+          @if (!packingSlip) { <th scope="col" class="num">Unit price</th><th scope="col" class="num">Amount</th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of d.order.items; track item.variantId) {
+          <tr>
+            @if (packingSlip) { <td class="check"><span class="box" aria-hidden="true"></span></td> }
+            <td>{{ item.productName }} — {{ item.colorName }} / {{ item.sizeLabel }}</td>
+            <td>{{ item.sku }}</td>
+            <td class="num">{{ item.quantity }}</td>
+            @if (!packingSlip) { <td class="num">{{ formatPeso(item.unitPrice) }}</td><td class="num">{{ formatPeso(item.lineTotal) }}</td> }
+          </tr>
+        }
+      </tbody>
+      @if (!packingSlip) {
+        <tfoot>
+          <tr><td colspan="4">Subtotal</td><td class="num">{{ formatPeso(d.order.subtotal) }}</td></tr>
+          @if (d.order.discount) { <tr><td colspan="4">Discount</td><td class="num">−{{ formatPeso(d.order.discount) }}</td></tr> }
+          <tr><td colspan="4">Delivery</td><td class="num">{{ d.order.shippingFee ? formatPeso(d.order.shippingFee) : 'Free' }}</td></tr>
+          <tr class="grand"><td colspan="4">Total</td><td class="num">{{ formatPeso(d.order.total) }}</td></tr>
+        </tfoot>
+      }
+    </table>
+
+    @if (packingSlip) {
+      <p class="foot">Items: {{ d.order.items.length }} lines. Packed by: ____________________</p>
+    } @else {
+      <p class="foot">Amounts in Philippine pesos. This is the store’s order invoice, not a BIR-registered official receipt.</p>
+    }
+  } @else {
+    <p role="status">Loading…</p>
+  }
+</main>

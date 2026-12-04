@@ -1,0 +1,114 @@
+<header class="page-header heading-row">
+  <div>
+    <p class="eyebrow">Marketing</p>
+    <h1>Promotions</h1>
+    <p>Coupon codes customers enter in their bag. One code per order; the store checks every rule when the order is placed.
+      Sale prices are set on products (the “was” price).</p>
+  </div>
+  @if (canManage() && editing() === null) { <button class="btn btn-primary" type="button" (click)="open()">New coupon</button> }
+</header>
+
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+@if (editing() !== null) {
+  <article class="panel">
+    <div class="panel-header"><div><h2>{{ editing() ? 'Edit coupon' : 'New coupon' }}</h2></div></div>
+    <form class="panel-body coupon-form" [formGroup]="form" (ngSubmit)="save()" aria-label="Coupon" novalidate>
+      @if (formError()) { <p class="alert wide" role="alert">{{ formError() }}</p> }
+      <div class="form-field"><label for="cp-code">Code</label><input id="cp-code" type="text" formControlName="code" maxlength="30" placeholder="WELCOME10" /></div>
+      <div class="form-field"><label for="cp-desc">Description <span class="optional">(shown to customers)</span></label><input id="cp-desc" type="text" formControlName="description" maxlength="200" /></div>
+      <div class="form-field">
+        <label for="cp-type">Type</label>
+        <select id="cp-type" formControlName="type">@for (t of types; track t) { <option [value]="t">{{ typeLabels[t] }}</option> }</select>
+      </div>
+      @if (form.controls.type.value !== 'FreeShipping') {
+        <div class="form-field"><label for="cp-value">{{ form.controls.type.value === 'Percentage' ? 'Percent off' : 'Amount off (₱)' }}</label>
+          <input id="cp-value" type="number" formControlName="value" min="0" step="0.01" inputmode="decimal" /></div>
+      }
+      @if (form.controls.type.value === 'Percentage') {
+        <div class="form-field"><label for="cp-cap">Maximum discount (₱) <span class="optional">(optional)</span></label>
+          <input id="cp-cap" type="number" formControlName="maxDiscount" min="0" step="0.01" inputmode="decimal" /></div>
+      }
+      <div class="form-field"><label for="cp-min">Minimum subtotal (₱) <span class="optional">(optional)</span></label>
+        <input id="cp-min" type="number" formControlName="minSubtotal" min="0" step="0.01" inputmode="decimal" /></div>
+      <div class="form-field"><label for="cp-start">First day <span class="optional">(optional)</span></label><input id="cp-start" type="date" formControlName="starts" /></div>
+      <div class="form-field"><label for="cp-end">Last day <span class="optional">(optional)</span></label><input id="cp-end" type="date" formControlName="ends" /></div>
+      <div class="form-field"><label for="cp-limit">Total uses <span class="optional">(optional)</span></label>
+        <input id="cp-limit" type="number" formControlName="usageLimit" min="1" step="1" inputmode="numeric" /></div>
+      <div class="form-field"><label for="cp-per">Uses per customer <span class="optional">(optional)</span></label>
+        <input id="cp-per" type="number" formControlName="perCustomerLimit" min="1" step="1" inputmode="numeric" /></div>
+      <div class="form-field wide">
+        <label for="cp-elig">Who and what</label>
+        <select id="cp-elig" formControlName="eligibility">@for (e of eligibilities; track e) { <option [value]="e">{{ eligibilityLabels[e] }}</option> }</select>
+      </div>
+      @if (form.controls.eligibility.value === 'Categories') {
+        <fieldset class="wide pick">
+          <legend>Categories (a main category includes its subcategories)</legend>
+          <div class="pick-grid">
+            @for (c of categories(); track c.id) {
+              <label class="checkbox-field"><input type="checkbox" [checked]="selectedCategories().has(c.id)" (change)="toggleCategory(c.id, $event)" /> {{ c.label }}</label>
+            }
+          </div>
+        </fieldset>
+      }
+      @if (form.controls.eligibility.value === 'Products') {
+        <fieldset class="wide pick">
+          <legend>Products</legend>
+          <div class="search-row">
+            <label class="sr-only" for="cp-product-search">Find products</label>
+            <input id="cp-product-search" type="search" [formControl]="productSearch" placeholder="Name, code or SKU" (keydown.enter)="$event.preventDefault(); searchProducts()" />
+            <button class="btn btn-secondary btn-sm" type="button" (click)="searchProducts()">Search</button>
+          </div>
+          <ul class="results">
+            @for (p of productResults(); track p.id) {
+              <li>{{ p.name }} <small>{{ p.code }}</small> <button class="link-button" type="button" (click)="addProduct(p)" [attr.aria-label]="'Add ' + p.name">Add</button></li>
+            }
+          </ul>
+          @if (selectedProducts().length) {
+            <p class="hint">Chosen:</p>
+            <ul class="results">
+              @for (p of selectedProducts(); track p.id) {
+                <li>{{ p.label }} <button class="link-button" type="button" (click)="removeProduct(p.id)" [attr.aria-label]="'Remove ' + p.label">Remove</button></li>
+              }
+            </ul>
+          }
+        </fieldset>
+      }
+      <label class="checkbox-field wide"><input type="checkbox" formControlName="isActive" /> Active</label>
+      <div class="wide actions">
+        <button class="btn btn-primary" type="submit" [disabled]="busy()">Save coupon</button>
+        <button class="btn btn-secondary" type="button" (click)="editing.set(null)">Cancel</button>
+      </div>
+    </form>
+  </article>
+}
+
+<article class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Offer</th><th scope="col">For</th><th scope="col">Dates</th><th scope="col" class="num">Used</th>
+        <th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+        @for (c of list(); track c.id) {
+          <tr>
+            <td data-label="Code"><strong>{{ c.code }}</strong>@if (c.description) { <small>{{ c.description }}</small> }</td>
+            <td data-label="Offer">{{ describe(c) }}</td>
+            <td data-label="For">{{ eligibilityLabels[c.eligibility] }}</td>
+            <td data-label="Dates">@if (c.startsAt || c.endsAt) { {{ c.startsAt ? (c.startsAt | date: 'MMM d' : '+0800') : '…' }} – {{ c.endsAt ? (c.endsAt | date: 'MMM d, y' : '+0800') : '…' }} } @else { Always }</td>
+            <td data-label="Used" class="num">{{ c.timesUsed }}@if (c.usageLimit) { / {{ c.usageLimit }} }</td>
+            <td data-label="Status"><span class="badge" [class.badge-success]="c.isActive" [class.badge-warning]="!c.isActive">{{ c.isActive ? 'Active' : 'Inactive' }}</span></td>
+            <td class="actions-cell">
+              @if (canManage()) {
+                <button class="btn btn-secondary btn-sm" type="button" [disabled]="busy()" (click)="open(c)" [attr.aria-label]="'Edit ' + c.code">Edit</button>
+                @if (!c.timesUsed) { <button class="btn btn-danger btn-sm" type="button" [disabled]="busy()" (click)="remove(c)" [attr.aria-label]="'Delete ' + c.code">Delete</button> }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="empty">{{ loading() ? 'Loading…' : 'No coupons yet.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</article>

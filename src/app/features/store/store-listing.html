@@ -1,0 +1,133 @@
+<div class="listing">
+  @if (notFound()) {
+    <div class="empty-state">
+      <h1>Category not found</h1>
+      <p>This category does not exist or is not available right now.</p>
+      <a class="btn btn-primary" routerLink="/shop">Shop all</a>
+    </div>
+  } @else {
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a routerLink="/">Home</a>
+      @for (crumb of result()?.breadcrumb ?? []; track crumb.slug; let last = $last) {
+        <span aria-hidden="true">/</span>
+        @if (last) { <span aria-current="page">{{ crumb.name }}</span> } @else { <a [routerLink]="['/c', crumb.slug]">{{ crumb.name }}</a> }
+      }
+    </nav>
+
+    <header class="listing-head">
+      <h1>{{ heading() }}</h1>
+      <p class="count" role="status">{{ loading() ? 'Loading…' : (result()?.totalCount ?? 0) + ' ' + ((result()?.totalCount ?? 0) === 1 ? 'product' : 'products') }}</p>
+    </header>
+
+    @if (subcategories().length) {
+      <ul class="subcategories" aria-label="Subcategories">
+        @for (sub of subcategories(); track sub.id) { <li><a [routerLink]="['/c', sub.slug]">{{ sub.name }}</a></li> }
+      </ul>
+    }
+
+    <div class="toolbar">
+      <button class="btn btn-secondary btn-sm filters-toggle" type="button" [attr.aria-expanded]="filtersOpen()" aria-controls="filters"
+        (click)="filtersOpen.set(!filtersOpen())">
+        Filters @if (activeCount()) { ({{ activeCount() }}) }
+      </button>
+      <label class="sort">
+        <span>Sort</span>
+        <select (change)="setSelect('sort', $event)" aria-label="Sort products">
+          @for (sort of sorts; track sort.id) { <option [value]="sort.id" [selected]="filter().sort === sort.id">{{ sort.label }}</option> }
+        </select>
+      </label>
+    </div>
+
+    <div class="layout">
+      <aside id="filters" class="filters" [class.open]="filtersOpen()" aria-label="Filters">
+        @if (result(); as r) {
+          @if (r.facets.sizes.length) {
+            <fieldset>
+              <legend>Size</legend>
+              <div class="size-options">
+                @for (size of r.facets.sizes; track size.label) {
+                  <button type="button" class="size-option" [class.selected]="has('sizes', size.label)" [attr.aria-pressed]="has('sizes', size.label)"
+                    (click)="toggle('sizes', size.label)">{{ size.label }}</button>
+                }
+              </div>
+            </fieldset>
+          }
+          @if (r.facets.colors.length) {
+            <fieldset>
+              <legend>Colour</legend>
+              @for (color of r.facets.colors; track color.code) {
+                <label class="facet">
+                  <input type="checkbox" [checked]="has('colors', color.code)" (change)="toggle('colors', color.code)" />
+                  <span class="swatch" [style.background]="color.hex" aria-hidden="true"></span>
+                  <span>{{ color.name }}</span><small>{{ color.count }}</small>
+                </label>
+              }
+            </fieldset>
+          }
+          @if (r.facets.brands.length) {
+            <fieldset>
+              <legend>Brand</legend>
+              @for (brand of r.facets.brands; track brand.slug) {
+                <label class="facet">
+                  <input type="checkbox" [checked]="has('brands', brand.slug)" (change)="toggle('brands', brand.slug)" />
+                  <span>{{ brand.name }}</span><small>{{ brand.count }}</small>
+                </label>
+              }
+            </fieldset>
+          }
+          <fieldset>
+            <legend>Price (₱)</legend>
+            <div class="price-range">
+              <label><span class="sr-only">Minimum price</span>
+                <input type="number" min="0" inputmode="numeric" [value]="filter().minPrice ?? ''" (change)="setPrice('minPrice', $event)"
+                  [placeholder]="r.facets.minPrice !== null ? 'From ' + r.facets.minPrice : 'Min'" />
+              </label>
+              <span aria-hidden="true">–</span>
+              <label><span class="sr-only">Maximum price</span>
+                <input type="number" min="0" inputmode="numeric" [value]="filter().maxPrice ?? ''" (change)="setPrice('maxPrice', $event)"
+                  [placeholder]="r.facets.maxPrice !== null ? 'To ' + r.facets.maxPrice : 'Max'" />
+              </label>
+            </div>
+            <label class="facet"><input type="checkbox" [checked]="filter().onSale" (change)="setOnSale($event)" /><span>On sale</span></label>
+          </fieldset>
+          <fieldset>
+            <legend>More</legend>
+            <label class="facet"><input type="checkbox" [checked]="filter().inStock" (change)="setInStock($event)" /><span>In stock only</span></label>
+            <label class="select"><span>For</span>
+              <select (change)="setSelect('gender', $event)">
+                <option value="" [selected]="!filter().gender">Everyone</option>
+                @for (g of genders; track g) { <option [value]="g" [selected]="filter().gender === g">{{ g }}</option> }
+              </select>
+            </label>
+            <label class="select"><span>Fit</span>
+              <select (change)="setSelect('fit', $event)">
+                <option value="" [selected]="!filter().fit">Any fit</option>
+                @for (f of fits; track f) { <option [value]="f" [selected]="filter().fit === f">{{ f }}</option> }
+              </select>
+            </label>
+          </fieldset>
+          @if (activeCount()) { <button class="link-button" type="button" (click)="clear()">Clear filters</button> }
+        }
+      </aside>
+
+      <section class="results" aria-label="Products">
+        @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+        @if (!loading() && items().length === 0 && !error()) {
+          <div class="empty-state">
+            <p>No products match{{ activeCount() ? ' these filters' : '' }}.</p>
+            @if (activeCount()) { <button class="btn btn-secondary btn-sm" type="button" (click)="clear()">Clear filters</button> }
+          </div>
+        }
+        <ul class="product-grid" [attr.aria-busy]="loading()">
+          @for (product of items(); track product.id) { <li><app-product-card [product]="product" /></li> }
+        </ul>
+        @if (hasMore()) {
+          <div class="more">
+            <p>Showing {{ items().length }} of {{ result()?.totalCount }}</p>
+            <button class="btn btn-secondary" type="button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Load more' }}</button>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>

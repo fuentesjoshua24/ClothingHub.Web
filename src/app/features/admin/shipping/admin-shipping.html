@@ -1,0 +1,88 @@
+<header class="page-header heading-row">
+  <div>
+    <p class="eyebrow">Store settings</p>
+    <h1>Shipping</h1>
+    <p>Delivery options customers choose at checkout. A rate with no regions ships nationwide. The store-wide free-shipping threshold is under Settings.</p>
+  </div>
+  @if (editing() === null) {
+    <button class="btn btn-primary" type="button" (click)="open()">New shipping rate</button>
+  }
+</header>
+
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+@if (editing() !== null) {
+  <article class="panel">
+    <div class="panel-header"><div><h2>{{ editing() ? 'Edit shipping rate' : 'New shipping rate' }}</h2></div></div>
+    <form class="panel-body rate-form" [formGroup]="form" (ngSubmit)="save()" aria-label="Shipping rate" novalidate>
+      @if (formError()) { <p class="alert wide" role="alert">{{ formError() }}</p> }
+      <div class="form-field">
+        <label for="rate-name">Name</label>
+        <input id="rate-name" type="text" formControlName="name" maxlength="80" placeholder="Standard – Metro Manila" />
+      </div>
+      <div class="form-field">
+        <label for="rate-estimate">Delivery estimate</label>
+        <input id="rate-estimate" type="text" formControlName="deliveryEstimate" maxlength="60" placeholder="2–4 working days" />
+      </div>
+      <div class="form-field">
+        <label for="rate-fee">Fee (₱)</label>
+        <input id="rate-fee" type="number" formControlName="fee" min="0" step="0.01" inputmode="decimal" />
+      </div>
+      <div class="form-field">
+        <label for="rate-free">Free from subtotal (₱) <span class="optional">(optional)</span></label>
+        <input id="rate-free" type="number" formControlName="freeOver" min="0" step="0.01" inputmode="decimal" />
+      </div>
+      <fieldset class="wide regions">
+        <legend>Regions served <span class="optional">(none ticked = nationwide)</span></legend>
+        <div class="region-list">
+          @for (r of regions(); track r.code) {
+            <label class="checkbox-field"><input type="checkbox" [checked]="selectedRegions().has(r.code)" (change)="toggleRegion(r.code, $event)" /> {{ r.name }}</label>
+          }
+        </div>
+      </fieldset>
+      <div class="form-field">
+        <label for="rate-sort">Sort order</label>
+        <input id="rate-sort" type="number" formControlName="sortOrder" min="0" max="1000" step="1" />
+      </div>
+      <label class="checkbox-field active"><input type="checkbox" formControlName="isActive" /> Offered at checkout</label>
+      <div class="wide actions">
+        <button class="btn btn-primary" type="submit" [disabled]="busy()">Save</button>
+        <button class="btn btn-secondary" type="button" (click)="close()">Cancel</button>
+      </div>
+    </form>
+  </article>
+}
+
+<article class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th scope="col">Rate</th><th scope="col">Regions</th><th scope="col" class="num">Fee</th><th scope="col">Free from</th>
+          <th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        @for (r of rates(); track r.id) {
+          <tr>
+            <td data-label="Rate"><strong>{{ r.name }}</strong><small>{{ r.deliveryEstimate }}</small></td>
+            <td data-label="Regions">{{ regionNames(r.regions) }}</td>
+            <td data-label="Fee" class="num">{{ formatPeso(r.fee) }}</td>
+            <td data-label="Free from">{{ r.freeOver === null ? '—' : formatPeso(r.freeOver) }}</td>
+            <td data-label="Status">
+              <span class="badge" [class.badge-success]="r.isActive" [class.badge-warning]="!r.isActive">{{ r.isActive ? 'Active' : 'Inactive' }}</span>
+              @if (r.orderCount) { <small>{{ r.orderCount }} order{{ r.orderCount === 1 ? '' : 's' }}</small> }
+            </td>
+            <td class="actions-cell">
+              <button class="btn btn-secondary btn-sm" type="button" [disabled]="busy()" (click)="open(r)" [attr.aria-label]="'Edit ' + r.name">Edit</button>
+              @if (!r.orderCount) {
+                <button class="btn btn-danger btn-sm" type="button" [disabled]="busy()" (click)="remove(r)" [attr.aria-label]="'Delete ' + r.name">Delete</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">{{ loading() ? 'Loading…' : 'No shipping rates yet. Checkout cannot take orders until you add one.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</article>

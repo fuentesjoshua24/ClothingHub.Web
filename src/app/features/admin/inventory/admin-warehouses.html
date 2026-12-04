@@ -1,0 +1,71 @@
+<a class="back-link" routerLink="/admin/inventory">← Stock</a>
+
+<header class="page-header heading-row">
+  <div>
+    <p class="eyebrow">Inventory</p>
+    <h1>Warehouses</h1>
+    <p>Stock is kept per warehouse. The default warehouse receives stock and fills checkouts first.</p>
+  </div>
+  @if (canManage() && editing() === null) {
+    <button class="btn btn-primary" type="button" (click)="open()">New warehouse</button>
+  }
+</header>
+
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+@if (editing() !== null) {
+  <article class="panel">
+    <div class="panel-header"><div><h2>{{ editing() ? 'Edit warehouse' : 'New warehouse' }}</h2></div></div>
+    <form class="panel-body form-grid" [formGroup]="form" (ngSubmit)="save()" aria-label="Warehouse">
+      @if (formError()) { <p class="alert wide" role="alert">{{ formError() }}</p> }
+      <div class="form-field">
+        <label for="warehouse-name">Name</label>
+        <input id="warehouse-name" type="text" formControlName="name" maxlength="100" />
+      </div>
+      <div class="form-field">
+        <label for="warehouse-code">Code</label>
+        <input id="warehouse-code" type="text" formControlName="code" maxlength="10" placeholder="e.g. MKT" />
+      </div>
+      <div class="checks">
+        <label class="checkbox-field"><input type="checkbox" formControlName="isActive" /> Active</label>
+        <label class="checkbox-field"><input type="checkbox" formControlName="isDefault" /> Default warehouse</label>
+      </div>
+      <div class="wide actions">
+        <button class="btn btn-primary" type="submit" [disabled]="busy()">Save</button>
+        <button class="btn btn-secondary" type="button" (click)="close()">Cancel</button>
+      </div>
+    </form>
+  </article>
+}
+
+<article class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th scope="col">Warehouse</th><th scope="col">Status</th><th scope="col" class="num">On hand</th><th scope="col" class="num">Reserved</th>
+          <th scope="col"><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        @for (warehouse of warehouses(); track warehouse.id) {
+          <tr>
+            <td data-label="Warehouse"><strong>{{ warehouse.name }}</strong> <small>{{ warehouse.code }}</small></td>
+            <td data-label="Status">
+              @if (warehouse.isDefault) { <span class="badge badge-success">Default</span> }
+              <span class="badge" [class.badge-warning]="!warehouse.isActive">{{ warehouse.isActive ? 'Active' : 'Inactive' }}</span>
+            </td>
+            <td data-label="On hand" class="num">{{ warehouse.onHand }}</td>
+            <td data-label="Reserved" class="num">{{ warehouse.reserved }}</td>
+            <td class="num">
+              @if (canManage()) {
+                <button class="btn btn-secondary btn-sm" type="button" (click)="open(warehouse)" [attr.aria-label]="'Edit ' + warehouse.name">Edit</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="empty">{{ loading() ? 'Loading…' : 'No warehouses.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</article>

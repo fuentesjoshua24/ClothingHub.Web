@@ -1,0 +1,141 @@
+<a class="back-link" routerLink="/admin/orders">← Orders</a>
+
+@if (loading()) {
+  <p class="hint" role="status">Loading…</p>
+} @else if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+} @else if (data(); as d) {
+  <header class="page-header heading-row">
+    <div>
+      <p class="eyebrow">Order</p>
+      <h1>{{ d.order.number }}</h1>
+      <p>
+        <span class="badge" [class]="statusClass(d.order.status)">{{ statusLabels[d.order.status] }}</span>
+        Placed {{ d.order.placedAt | date: 'MMM d, y, h:mm a' : '+0800' }} ·
+        @if (d.customerId) { <a [routerLink]="['/admin/customers', d.customerId]">{{ d.customerName }}</a> } @else { Guest }
+      </p>
+    </div>
+    <div class="print-links">
+      <a class="btn btn-secondary btn-sm" [routerLink]="['/print/orders', d.order.number, 'invoice']" target="_blank">Invoice</a>
+      <a class="btn btn-secondary btn-sm" [routerLink]="['/print/orders', d.order.number, 'packing-slip']" target="_blank">Packing slip</a>
+    </div>
+  </header>
+
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+
+  @if (nextStatuses().length || canShip() || canCancel()) {
+    <article class="panel actions-panel">
+      <div class="panel-body">
+        <h2>Next step</h2>
+        @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
+        @if (nextStatuses().length || canShip()) {
+          <div class="form-field">
+            <label for="status-note">Note for the timeline <span class="optional">(optional)</span></label>
+            <input id="status-note" type="text" [formControl]="note" maxlength="500" />
+          </div>
+        }
+        <div class="action-buttons">
+          @for (s of nextStatuses(); track s) {
+            <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="setStatus(s)">Mark {{ statusLabels[s].toLowerCase() }}</button>
+          }
+          @if (canShip()) {
+            <button class="btn btn-primary" type="button" [attr.aria-expanded]="panel() === 'ship'" (click)="open('ship')">Ship…</button>
+          }
+          @if (canCancel()) {
+            <button class="btn btn-danger" type="button" [attr.aria-expanded]="panel() === 'cancel'" (click)="open('cancel')">Cancel order…</button>
+          }
+        </div>
+
+        @if (panel() === 'ship') {
+          <form class="action-form" [formGroup]="shipForm" (ngSubmit)="ship()" aria-label="Ship order" novalidate>
+            <div class="form-field">
+              <label for="ship-courier">Courier</label>
+              <input id="ship-courier" type="text" formControlName="courier" maxlength="60" placeholder="e.g. J&T Express" />
+            </div>
+            <div class="form-field">
+              <label for="ship-tracking">Tracking number</label>
+              <input id="ship-tracking" type="text" formControlName="trackingNumber" maxlength="60" />
+            </div>
+            <div class="form-field wide">
+              <label for="ship-url">Tracking link <span class="optional">(optional, https://)</span></label>
+              <input id="ship-url" type="url" formControlName="trackingUrl" maxlength="300" />
+            </div>
+            <div class="wide"><button class="btn btn-primary" type="submit" [disabled]="busy()">Mark shipped</button></div>
+          </form>
+        }
+        @if (panel() === 'cancel') {
+          <form class="action-form" (submit)="$event.preventDefault(); cancel()" aria-label="Cancel order" novalidate>
+            <div class="form-field wide">
+              <label for="cancel-reason">Reason (shown in the timeline)</label>
+              <input id="cancel-reason" type="text" [formControl]="reason" maxlength="500" />
+            </div>
+            <p class="hint wide">The items go back into stock in the warehouses they left from.</p>
+            <div class="wide"><button class="btn btn-danger" type="submit" [disabled]="busy()">Cancel this order</button></div>
+          </form>
+        }
+      </div>
+    </article>
+  }
+
+  <div class="columns">
+    <article class="panel">
+      <div class="panel-body">
+        <h2>Items</h2>
+        <ul class="items">
+          @for (item of d.order.items; track item.variantId) {
+            <li>
+              @if (item.imageUrl) { <img [src]="mediaUrl(item.imageUrl)" alt="" /> } @else { <span class="noimg" aria-hidden="true"></span> }
+              <span class="name"><strong>{{ item.productName }}</strong><small>{{ item.colorName }} / {{ item.sizeLabel }} · {{ item.sku }}</small></span>
+              <span class="qty">{{ formatPeso(item.unitPrice) }} × {{ item.quantity }}</span>
+              <span class="amount">{{ formatPeso(item.lineTotal) }}</span>
+            </li>
+          }
+        </ul>
+        <dl class="totals">
+          <div><dt>Subtotal</dt><dd>{{ formatPeso(d.order.subtotal) }}</dd></div>
+          @if (d.order.discount) { <div><dt>Discount</dt><dd>−{{ formatPeso(d.order.discount) }}</dd></div> }
+          <div><dt>Delivery · {{ d.order.shippingMethodName }}</dt><dd>{{ d.order.shippingFee ? formatPeso(d.order.shippingFee) : 'Free' }}</dd></div>
+          <div class="grand"><dt>Total</dt><dd>{{ formatPeso(d.order.total) }}</dd></div>
+        </dl>
+      </div>
+    </article>
+
+    <div class="side">
+      <article class="panel"><div class="panel-body">
+        <h2>Delivery</h2>
+        <p><strong>{{ d.order.shippingAddress.recipientName }}</strong> · {{ formatPhone(d.order.shippingAddress.phone) }}</p>
+        <p class="hint">{{ d.order.shippingAddress.line1 }}@if (d.order.shippingAddress.line2) {, {{ d.order.shippingAddress.line2 }} },
+          {{ d.order.shippingAddress.barangay }}, {{ d.order.shippingAddress.city }}@if (d.order.shippingAddress.province) {, {{ d.order.shippingAddress.province }} }
+          {{ d.order.shippingAddress.postalCode }} · {{ d.order.shippingAddress.regionName }}</p>
+        <p class="hint">Contact: {{ d.order.email }} · {{ formatPhone(d.order.phone) }}</p>
+        @if (d.order.shipment; as s) {
+          <p class="shipment"><strong>{{ s.courier }}</strong> · {{ s.trackingNumber }}
+            @if (s.trackingUrl) { · <a [href]="s.trackingUrl" target="_blank" rel="noopener noreferrer">Track</a> }</p>
+          <p class="hint">Shipped {{ s.shippedAt | date: 'MMM d, h:mm a' : '+0800' }}@if (s.deliveredAt) { · delivered {{ s.deliveredAt | date: 'MMM d, h:mm a' : '+0800' }} }</p>
+        }
+      </div></article>
+      <article class="panel"><div class="panel-body">
+        <h2>Payment</h2>
+        @for (p of d.payments; track p.createdAt) {
+          <p>{{ methodLabels[p.method] }} · {{ formatPeso(p.amount) }} · <strong>{{ paymentLabels[p.status] }}</strong></p>
+          @if (p.paidAt) { <p class="hint">Paid {{ p.paidAt | date: 'MMM d, h:mm a' : '+0800' }}</p> }
+        }
+      </div></article>
+    </div>
+  </div>
+
+  <article class="panel">
+    <div class="panel-body">
+      <h2>Timeline</h2>
+      <ol class="timeline">
+        @for (h of d.order.history; track h.createdAt + h.to) {
+          <li>
+            <span class="badge" [class]="statusClass(h.to)">{{ statusLabels[h.to] }}</span>
+            <span class="when">{{ h.createdAt | date: 'MMM d, y, h:mm a' : '+0800' }} · {{ h.by }}</span>
+            <span class="note">{{ h.note }}</span>
+          </li>
+        }
+      </ol>
+    </div>
+  </article>
+}

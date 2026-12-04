@@ -26,7 +26,7 @@ export class Sidebar {
   readonly logoutRequested = output<void>();
 
   readonly items = computed(() => {
-    this.auth.currentUser(); // re-evaluate when the user (and roles) change
-    return ADMIN_NAV_ITEMS.filter((item) => this.auth.hasAnyRole(item.roles));
+    this.auth.currentUser(); // re-evaluate when the user (and permissions) change
+    return ADMIN_NAV_ITEMS.filter((item) => this.auth.hasAnyPermission(item.permissions));
   });
 }

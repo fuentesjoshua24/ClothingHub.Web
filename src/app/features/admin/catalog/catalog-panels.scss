@@ -1,0 +1,61 @@
+/* Shared by the catalogue setup panels and the product editor sections. */
+:host { display: block; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 20px; }
+.toolbar .hint { margin: 0; }
+
+.editor { display: grid; gap: 14px; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: var(--color-surface-2); }
+.editor h3 { margin: 0; color: var(--color-heading); font-size: 15px; font-weight: 600; }
+.editor-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { padding: 10px 16px; color: var(--color-muted); background: var(--color-surface-2); text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+td { padding: 10px 16px; border-top: 1px solid var(--color-border); color: var(--color-text); vertical-align: middle; }
+tr.child td:first-child { padding-left: 36px; }
+tr.child td:first-child strong { font-weight: 500; }
+tr.selected td { background: var(--color-accent-soft); }
+td code { color: var(--color-muted); font-size: 12px; }
+.actions { text-align: right; white-space: nowrap; }
+.actions .btn + .btn { margin-left: 6px; }
+.empty { padding: 28px 16px; color: var(--color-muted); text-align: center; }
+
+.swatch { display: inline-block; width: 18px; height: 18px; border: 1px solid var(--color-input-border); border-radius: 50%; vertical-align: middle; }
+.name-with-swatch { display: inline-flex; align-items: center; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips span { padding: 2px 8px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-2); font-size: 12px; }
+
+.size-rows { display: grid; gap: 8px; }
+.size-row { display: flex; align-items: center; gap: 6px; }
+.size-row input { width: 120px; height: 38px; padding: 0 10px; border: 1px solid var(--color-input-border); border-radius: var(--radius); font-size: 16px; }
+.icon-btn { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: var(--color-ink); cursor: pointer; }
+.icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.color-inputs { display: flex; gap: 8px; align-items: center; }
+.color-inputs input[type='color'] { width: 46px; height: 46px; padding: 2px; border: 1px solid var(--color-input-border); border-radius: var(--radius); background: var(--color-surface); }
+
+/* Product editor: variant generator and inline cells. */
+.generator { display: grid; gap: 12px; border-bottom: 1px solid var(--color-border); }
+.generator h3 { margin: 0; color: var(--color-heading); font-size: 15px; font-weight: 600; }
+.generator .hint { margin: 0; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { margin-bottom: 8px; color: var(--color-heading); font-size: 13px; font-weight: 600; }
+.pick-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.pick:has(input:checked) { border-color: var(--color-ink); background: var(--color-accent-soft); }
+.pick input { accent-color: var(--color-ink); }
+.cell-input { width: 100%; min-width: 120px; height: 36px; padding: 0 8px; border: 1px solid var(--color-input-border); border-radius: var(--radius); font-size: 16px; color: var(--color-text); background: var(--color-surface); }
+.cell-input.price { min-width: 100px; max-width: 140px; }
+.cell-input.low { min-width: 80px; max-width: 96px; }
+.actions small { display: block; margin-bottom: 4px; white-space: normal; }
+
+@media (max-width: 640px) {
+  .cell-input, .cell-input.price, .cell-input.low { max-width: 60%; min-width: 0; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  table, tbody, tr, td { display: block; width: 100%; }
+  tr { padding: 10px 16px; border-top: 1px solid var(--color-border); }
+  td { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border: 0; }
+  tr.child td:first-child { padding-left: 0; }
+  td[data-label]::before { content: attr(data-label); color: var(--color-muted); font-size: 12px; font-weight: 600; }
+  .actions { justify-content: flex-end; flex-wrap: wrap; white-space: normal; }
+  .empty { display: block; }
+}

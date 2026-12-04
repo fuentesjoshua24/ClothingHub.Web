@@ -1,27 +1,70 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 
+@if (content().announcement) {
+  <p class="announcement" role="note">{{ content().announcement }}</p>
+}
+
 <header class="site-header">
   <div class="header-inner">
     <a class="wordmark" routerLink="/" aria-label="ClothingHub home">ClothingHub</a>
 
     <nav class="header-actions" aria-label="Account">
-      @if (showAdminLink()) {
-        <a class="header-link" routerLink="/admin">Back office</a>
+      <button type="button" class="header-link icon-link" [attr.aria-expanded]="searchOpen()" aria-controls="site-search"
+        (click)="searchOpen.set(!searchOpen())">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" /></svg>
+        <span>Search</span>
+      </button>
+      @if (user()) {
+        <a class="header-link icon-link wishlist-link" routerLink="/account/wishlist" aria-label="Wishlist">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 10.6 19.7C5.4 15 2 11.9 2 8.1 2 5 4.4 2.6 7.5 2.6c1.7 0 3.4.8 4.5 2.1 1.1-1.3 2.8-2.1 4.5-2.1C19.6 2.6 22 5 22 8.1c0 3.8-3.4 6.9-8.6 11.6L12 21Zm0-2.7c4.8-4.3 8-7.2 8-10.2 0-2-1.5-3.5-3.5-3.5-1.5 0-3 1-3.6 2.4h-1.8C10.5 5.6 9 4.6 7.5 4.6 5.5 4.6 4 6.1 4 8.1c0 3 3.2 5.9 8 10.2Z" /></svg>
+        </a>
       }
+      @if (user()) {
+        <a class="header-link icon-link notifications-link" routerLink="/account/notifications" [attr.aria-label]="notificationsLabel()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22Zm7-6V11c0-3.1-1.6-5.6-4.5-6.3V4a2.5 2.5 0 0 0-5 0v.7C6.6 5.4 5 7.9 5 11v5l-2 2v1h18v-1l-2-2Zm-2 1H7v-6c0-2.5 1.5-4.5 5-4.5s5 2 5 4.5v6Z" /></svg>
+          @if (unread()) { <span class="bag-count" aria-hidden="true">{{ unread() > 9 ? '9+' : unread() }}</span> }
+        </a>
+      }
+      <a class="header-link icon-link bag-link" routerLink="/cart" [attr.aria-label]="bagLabel()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V6a5 5 0 0 1 10 0v1h3l1 15H3L4 7h3Zm2 0h6V6a3 3 0 0 0-6 0v1ZM5.9 9l-.8 11h13.8l-.8-11H5.9Z" /></svg>
+        @if (bagCount()) { <span class="bag-count" aria-hidden="true">{{ bagCount() }}</span> }
+      </a>
       @if (user(); as currentUser) {
-        <a class="header-link account-link" routerLink="/account">
+        <a class="header-link icon-link account-link" routerLink="/account">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-3.3 0-9 1.7-9 5v2h18v-2c0-3.3-5.7-5-9-5Z" /></svg>
           <span>Hi, {{ currentUser.firstName }}</span>
         </a>
-        <button type="button" class="header-link" (click)="logout()">Sign out</button>
+        <button type="button" class="header-link sign-out" (click)="logout()">Sign out</button>
       } @else {
-        <a class="header-link account-link" routerLink="/login">
+        <a class="header-link icon-link account-link" routerLink="/login">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-3.3 0-9 1.7-9 5v2h18v-2c0-3.3-5.7-5-9-5Z" /></svg>
           <span>Sign in</span>
         </a>
       }
     </nav>
   </div>
+
+  @if (searchOpen()) {
+    <form #searchForm id="site-search" class="search-bar" role="search" (submit)="$event.preventDefault(); search(searchForm, searchInput)">
+      <label class="sr-only" for="site-search-input">Search products</label>
+      <input #searchInput id="site-search-input" type="search" maxlength="100" placeholder="Search products, brands or categories" autofocus />
+      <button class="btn btn-primary btn-sm" type="submit">Search</button>
+    </form>
+  }
+
+  @if (mainCategories().length || showAdminLink()) {
+    <nav class="category-nav" aria-label="Categories">
+      <div class="category-inner">
+        @if (mainCategories().length) {
+          <a routerLink="/shop" routerLinkActive="active">Shop all</a>
+          @for (category of mainCategories(); track category.id) {
+            <a [routerLink]="['/c', category.slug]" routerLinkActive="active">{{ category.name }}</a>
+          }
+        }
+        @if (showAdminLink()) { <a class="admin-link" routerLink="/admin">Back office</a> }
+      </div>
+    </nav>
+  }
 </header>
 
 <main id="main-content" class="site-main" tabindex="-1">
@@ -37,7 +80,9 @@
 <footer class="site-footer">
   <div class="footer-inner">
     <a class="wordmark small" routerLink="/">ClothingHub</a>
+    <app-newsletter-signup class="footer-newsletter" />
     <nav aria-label="Footer">
+      @for (page of content().footerPages; track page.slug) { <a [routerLink]="['/pages', page.slug]">{{ page.title }}</a> }
       <a routerLink="/terms">Terms &amp; Privacy</a>
       @if (!user()) {
         <a routerLink="/login">Sign in</a>

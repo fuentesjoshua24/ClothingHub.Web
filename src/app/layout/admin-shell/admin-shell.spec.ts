@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { administrator, API } from '../../../testing/test-users';
+import { administrator, API, productManager } from '../../../testing/test-users';
 import { ApiUser } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { AdminShell } from './admin-shell';
@@ -46,10 +46,15 @@ describe('AdminShell (layout, sidebar, menu button)', () => {
     localStorage.clear();
   });
 
-  it('shows the back-office navigation and a link back to the store', () => {
+  it('shows the back-office navigation the permissions allow, and a link back to the store', () => {
     setup(administrator, true);
-    expect(navLabels()).toEqual(['Users']);
+    expect(navLabels()).toEqual(['Overview', 'Reports', 'Products', 'Catalogue setup', 'Orders', 'Returns', 'Customers', 'Promotions', 'Reviews', 'Content', 'Newsletter', 'Inventory', 'Users', 'Roles', 'Audit log', 'Shipping', 'Settings']);
     expect(el.querySelector('app-sidebar .store-link')?.getAttribute('href')).toBe('/');
+  });
+
+  it('shows a product manager the overview, catalogue and stock pages', () => {
+    setup(productManager, true);
+    expect(navLabels()).toEqual(['Overview', 'Reports', 'Products', 'Catalogue setup', 'Reviews', 'Inventory']);
   });
 
   it('shows the signed-in staff member in the top bar', () => {

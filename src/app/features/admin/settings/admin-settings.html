@@ -1,0 +1,59 @@
+<header class="page-header">
+  <p class="eyebrow">Administration</p>
+  <h1>Store settings</h1>
+  <p>Changes are saved one setting at a time and recorded in the audit log.</p>
+</header>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+@if (loading()) {
+  <p role="status">Loading settings…</p>
+}
+
+@for (group of groups(); track group.name) {
+  <article class="panel">
+    <div class="panel-header"><h2>{{ group.name }}</h2></div>
+    <div class="panel-body settings">
+      @for (setting of group.settings; track setting.key) {
+        <form class="setting" (submit)="$event.preventDefault(); save(setting)" [attr.aria-label]="setting.label">
+          <div class="setting-text">
+            @if (setting.type === 'Boolean') {
+              <label class="checkbox-field" [for]="'setting-' + setting.key">
+                <input [id]="'setting-' + setting.key" type="checkbox" [checked]="value(setting) === 'true'" (change)="onInput(setting, $event)" />
+                <strong>{{ setting.label }}</strong>
+              </label>
+            } @else {
+              <label [for]="'setting-' + setting.key"><strong>{{ setting.label }}</strong></label>
+            }
+            <p class="hint">{{ setting.description }}</p>
+            <p class="hint meta">
+              Default: {{ setting.defaultValue === '' ? '(empty)' : setting.defaultValue }}
+              @if (setting.updatedAt) {
+                · Last changed {{ setting.updatedAt | date: 'MMM d, y, h:mm a' }} by {{ setting.updatedByEmail ?? 'a removed account' }}
+              }
+            </p>
+            @if (rowErrors()[setting.key]) {
+              <p class="field-error" role="alert">{{ rowErrors()[setting.key] }}</p>
+            }
+            @if (saved() === setting.key) {
+              <p class="saved" role="status">Saved.</p>
+            }
+          </div>
+          <div class="setting-control">
+            @if (setting.type === 'Integer' || setting.type === 'Decimal') {
+              <input [id]="'setting-' + setting.key" class="value-input" type="number" inputmode="decimal"
+                [attr.min]="setting.min" [attr.max]="setting.max" [step]="step(setting)"
+                [value]="value(setting)" (input)="onInput(setting, $event)" />
+            } @else if (setting.type === 'Text') {
+              <input [id]="'setting-' + setting.key" class="value-input" type="text" [value]="value(setting)" (input)="onInput(setting, $event)" />
+            }
+            <button class="btn btn-primary btn-sm" type="submit" [disabled]="!isDirty(setting) || saving() === setting.key">
+              {{ saving() === setting.key ? 'Saving…' : 'Save' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </article>
+}

@@ -1,0 +1,66 @@
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+
+@if (canEdit()) {
+  <form #uploadForm class="upload" (submit)="$event.preventDefault(); upload(uploadForm)" aria-label="Upload an image">
+    <div class="form-field">
+      <label for="image-file">Image file</label>
+      <input id="image-file" type="file" accept="image/jpeg,image/png,image/webp" (change)="pick($event)" />
+      <small class="hint">JPEG, PNG or WebP, up to 5 MB. Front, back, detail and model shots help shoppers.</small>
+    </div>
+    <div class="form-field">
+      <label for="image-kind">View</label>
+      <select id="image-kind" (change)="setKind($event)">
+        @for (kind of kinds; track kind) { <option [value]="kind" [selected]="kind === uploadKind()">{{ kind }}</option> }
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="image-color">Colour <span class="optional">(optional)</span></label>
+      <select id="image-color" (change)="uploadColor.set(value($event))">
+        <option value="">All colours</option>
+        @for (color of colors(); track color.id) { <option [value]="color.id">{{ color.name }}</option> }
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="image-alt">Alt text <span class="optional">(optional)</span></label>
+      <input id="image-alt" type="text" maxlength="200" [placeholder]="product().name" (input)="uploadAlt.set(value($event))" />
+    </div>
+    <div class="upload-action">
+      <button class="btn btn-primary btn-sm" type="submit" [disabled]="busy() || !file()">{{ busy() ? 'Working…' : 'Upload' }}</button>
+    </div>
+  </form>
+}
+
+<ul class="images" aria-label="Product images">
+  @for (image of product().images; track image.id; let i = $index; let first = $first; let last = $last) {
+    <li class="image-card">
+      <img [src]="mediaUrl(image.url)" [alt]="image.altText" loading="lazy" />
+      @if (first) { <span class="badge badge-primary main">Main image</span> }
+      @if (canEdit()) {
+        <div class="image-fields">
+          <label class="sr-only" [for]="'alt-' + image.id">Alt text</label>
+          <input #alt [id]="'alt-' + image.id" type="text" maxlength="200" [value]="image.altText" />
+          <label class="sr-only" [for]="'kind-' + image.id">View</label>
+          <select #kind [id]="'kind-' + image.id">
+            @for (k of kinds; track k) { <option [value]="k" [selected]="k === image.kind">{{ k }}</option> }
+          </select>
+          <label class="sr-only" [for]="'color-' + image.id">Colour</label>
+          <select #color [id]="'color-' + image.id">
+            <option value="" [selected]="!image.colorId">All colours</option>
+            @for (c of colors(); track c.id) { <option [value]="c.id" [selected]="c.id === image.colorId">{{ c.name }}</option> }
+          </select>
+          <div class="image-actions">
+            <button class="btn btn-secondary btn-sm" type="button" [disabled]="busy()" (click)="saveImage(image, alt.value, kind.value, color.value)">Save</button>
+            <button class="icon-btn" type="button" [disabled]="busy() || first" (click)="move(i, -1)" aria-label="Move image earlier">←</button>
+            <button class="icon-btn" type="button" [disabled]="busy() || last" (click)="move(i, 1)" aria-label="Move image later">→</button>
+            <button class="btn btn-danger btn-sm" type="button" [disabled]="busy()" (click)="remove(image)">Delete</button>
+          </div>
+        </div>
+      } @else {
+        <p class="caption">{{ image.kind }}@if (image.colorId) { · {{ colorName(image.colorId) }} }</p>
+      }
+    </li>
+  } @empty {
+    <li class="empty">No images yet.</li>
+  }
+</ul>

@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { isStaff } from './auth.models';
 import { AuthService } from './auth.service';
 
 /** Requires a signed-in user. Unauthenticated users go to /login with a returnUrl. */
@@ -16,19 +17,22 @@ export const authGuard: CanActivateFn = async (_route, state) => {
 };
 
 /**
- * Requires one of the roles in `route.data.roles`. Use after authGuard (it is applied on the parent
- * admin route). UI-only protection: the API returns 403 for the same endpoints regardless.
+ * Requires any of the permissions in `route.data.permissions`; an empty or missing list means any back-office
+ * permission (staff). Use after authGuard. Staff without the permission go to the back-office overview,
+ * customers to the store. UI-only protection: the API returns 403 for the same endpoints regardless.
  */
-export const roleGuard: CanActivateFn = async (route) => {
+export const permissionGuard: CanActivateFn = async (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  const roles = route.data['roles'] as readonly string[] | undefined;
+  const permissions = route.data['permissions'] as readonly string[] | undefined;
+  let user;
   try {
-    await auth.ensureSession();
+    user = await auth.ensureSession();
   } catch {
     return router.createUrlTree(['/login'], { queryParams: { apiUnavailable: 'true' } });
   }
-  return auth.hasAnyRole(roles) ? true : router.createUrlTree(['/']);
+  if (auth.hasAnyPermission(permissions)) return true;
+  return router.createUrlTree(isStaff(user) ? ['/admin'] : ['/']);
 };
 
 /** Keeps signed-in users away from the login page. */

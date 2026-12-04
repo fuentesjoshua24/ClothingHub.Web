@@ -1,0 +1,93 @@
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+
+@if (canEdit()) {
+  <div class="generator panel-body">
+    <h3>Add variants</h3>
+    <p class="hint">Pick colours and sizes; every new combination becomes a variant with its own SKU. Existing ones are skipped.</p>
+    <fieldset>
+      <legend>Colours</legend>
+      <div class="pick-list">
+        @for (color of colors(); track color.id) {
+          <label class="pick">
+            <input type="checkbox" [checked]="selectedColors().has(color.id)" (change)="toggle('colors', color.id, $event)" />
+            <span class="swatch" [style.background]="color.hexCode" aria-hidden="true"></span>
+            <span>{{ color.name }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Sizes</legend>
+      <div class="pick-list">
+        @for (size of sizes(); track size.id) {
+          <label class="pick">
+            <input type="checkbox" [checked]="selectedSizes().has(size.id)" (change)="toggle('sizes', size.id, $event)" />
+            <span>{{ size.label }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+    <div>
+      <button class="btn btn-primary btn-sm" type="button" [disabled]="busy() || newCombinations() === 0" (click)="generate()">
+        Add {{ newCombinations() }} variant{{ newCombinations() === 1 ? '' : 's' }}
+      </button>
+    </div>
+  </div>
+}
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th scope="col">Colour</th><th scope="col">Size</th><th scope="col">SKU</th><th scope="col">Price</th><th scope="col">Stock</th><th scope="col">Low at</th><th scope="col">Active</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+    </thead>
+    <tbody>
+      @for (variant of product().variants; track variant.id) {
+        <tr>
+          <td data-label="Colour"><span class="name-with-swatch"><span class="swatch" [style.background]="variant.colorHex" aria-hidden="true"></span>{{ variant.colorName }}</span></td>
+          <td data-label="Size">{{ variant.sizeLabel }}</td>
+          <ng-template #stockCell>
+            @if (canViewStock()) {
+              <a [routerLink]="['/admin/inventory/variants', variant.id]" [attr.aria-label]="'Stock of ' + variant.sku">{{ variant.available }} available</a>
+            } @else {
+              {{ variant.available }} available
+            }
+            @if (variant.reserved) { <small>{{ variant.reserved }} reserved</small> }
+          </ng-template>
+          @if (canEdit()) {
+            <td data-label="SKU">
+              <input class="cell-input" type="text" maxlength="50" [value]="draft(variant).sku" (input)="edit(variant, 'sku', $event)" [attr.aria-label]="'SKU of ' + variant.colorName + ' ' + variant.sizeLabel" />
+            </td>
+            <td data-label="Price">
+              <input class="cell-input price" type="number" min="0.01" step="0.01" inputmode="decimal" [value]="draft(variant).price"
+                (input)="edit(variant, 'price', $event)" [placeholder]="formatPeso(product().basePrice)"
+                [attr.aria-label]="'Price override of ' + variant.sku" />
+            </td>
+            <td data-label="Stock"><ng-container [ngTemplateOutlet]="stockCell" /></td>
+            <td data-label="Low at">
+              <input class="cell-input low" type="number" min="0" max="100000" step="1" inputmode="numeric" [value]="draft(variant).lowStock"
+                (input)="edit(variant, 'lowStock', $event)" placeholder="Default" [attr.aria-label]="'Low-stock alert of ' + variant.sku" />
+            </td>
+            <td data-label="Active">
+              <input type="checkbox" [checked]="draft(variant).isActive" (change)="edit(variant, 'isActive', $event)" [attr.aria-label]="variant.sku + ' active'" />
+            </td>
+            <td class="actions">
+              @if (isDirty(variant) && draftError(variant)) { <small class="field-error">{{ draftError(variant) }}</small> }
+              <button class="btn btn-primary btn-sm" type="button" [disabled]="busy() || !isDirty(variant) || !!draftError(variant)" (click)="save(variant)">Save</button>
+              <button class="btn btn-danger btn-sm" type="button" [disabled]="busy()" (click)="remove(variant)">Delete</button>
+            </td>
+          } @else {
+            <td data-label="SKU"><code>{{ variant.sku }}</code></td>
+            <td data-label="Price">{{ formatPeso(variant.priceOverride ?? product().basePrice) }}</td>
+            <td data-label="Stock"><ng-container [ngTemplateOutlet]="stockCell" /></td>
+            <td data-label="Low at">{{ variant.lowStockThreshold ?? 'Default' }}</td>
+            <td data-label="Active">{{ variant.isActive ? 'Yes' : 'No' }}</td>
+            <td></td>
+          }
+        </tr>
+      } @empty {
+        <tr><td colspan="8" class="empty">No variants yet.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

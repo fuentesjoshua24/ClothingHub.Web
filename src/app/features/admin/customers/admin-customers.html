@@ -1,0 +1,60 @@
+<header class="page-header">
+  <p class="eyebrow">Sales</p>
+  <h1>Customers</h1>
+  <p>Every account. Lifetime spend counts orders that were not cancelled. Accounts with staff roles are managed by super administrators.</p>
+</header>
+
+<article class="panel">
+  <div class="panel-header">
+    <form class="filters" [formGroup]="filters" (ngSubmit)="load(1)" role="search" aria-label="Filter customers">
+      <div class="form-field grow">
+        <label for="customer-search">Search</label>
+        <input id="customer-search" type="search" formControlName="search" placeholder="Name, email or mobile number" maxlength="100" />
+      </div>
+      <div class="form-field">
+        <label for="customer-status">Status</label>
+        <select id="customer-status" formControlName="status">
+          <option value="">Any status</option>
+          @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+        </select>
+      </div>
+      <button class="btn btn-secondary" type="submit" [disabled]="loading()">Filter</button>
+    </form>
+  </div>
+
+  @if (error()) { <p class="alert table-alert" role="alert">{{ error() }}</p> }
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th scope="col">Customer</th><th scope="col">Status</th><th scope="col" class="num">Orders</th><th scope="col" class="num">Lifetime spend</th>
+          <th scope="col">Last order</th><th scope="col">Joined</th></tr>
+      </thead>
+      <tbody>
+        @for (c of items(); track c.id) {
+          <tr>
+            <td data-label="Customer">
+              <a class="order-link" [routerLink]="['/admin/customers', c.id]"><strong>{{ c.firstName }} {{ c.lastName }}</strong></a>
+              <small>{{ c.email }}@if (c.phoneNumber) { · {{ formatPhone(c.phoneNumber) }} }@if (c.isStaff) { · staff }</small>
+            </td>
+            <td data-label="Status"><span class="badge" [class]="statusClass(c.status)">{{ c.status }}</span></td>
+            <td data-label="Orders" class="num">{{ c.orderCount }}</td>
+            <td data-label="Lifetime spend" class="num">{{ formatPeso(c.lifetimeSpend) }}</td>
+            <td data-label="Last order">{{ c.lastOrderAt ? (c.lastOrderAt | date: 'MMM d, y' : '+0800') : '—' }}</td>
+            <td data-label="Joined">{{ c.createdAt | date: 'MMM d, y' : '+0800' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">{{ loading() ? 'Loading…' : 'No customers match.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPages() > 1) {
+    <nav class="pager" aria-label="Pagination">
+      <button class="btn btn-secondary btn-sm" type="button" [disabled]="page() <= 1 || loading()" (click)="load(page() - 1)">Previous</button>
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <button class="btn btn-secondary btn-sm" type="button" [disabled]="page() >= totalPages() || loading()" (click)="load(page() + 1)">Next</button>
+    </nav>
+  }
+</article>

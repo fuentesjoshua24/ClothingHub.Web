@@ -1,0 +1,100 @@
+@if (user(); as currentUser) {
+  <header class="page-header">
+    <p class="eyebrow">Back office</p>
+    <h1>Welcome, {{ currentUser.firstName }}</h1>
+    <p>{{ fullName(currentUser) }} · {{ roleLabel(currentUser.roles) }}</p>
+  </header>
+
+  @if (canViewDashboard()) {
+    @if (dashboardError()) {
+      <p class="alert" role="alert">{{ dashboardError() }}</p>
+    } @else if (dashboard(); as d) {
+      <app-dashboard-panel class="dashboard" [dashboard]="d" [days]="days()" (daysChange)="loadDashboard($event)" />
+    } @else {
+      <p class="hint" role="status">Loading the dashboard…</p>
+    }
+  }
+
+  @if (canViewStock()) {
+    <article class="panel" aria-labelledby="stock-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="stock-heading">Stock</h2>
+          <p>Active variants of live products. Low means {{ stock()?.defaultLowStockThreshold ?? '…' }} or fewer available unless a variant sets its own threshold.</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" routerLink="/admin/inventory">Open inventory</a>
+      </div>
+      <div class="panel-body">
+        @if (stockError()) {
+          <p class="alert" role="alert">{{ stockError() }}</p>
+        } @else if (stock(); as s) {
+          <ul class="stock-counts">
+            <li><a routerLink="/admin/inventory" [queryParams]="{ status: 'InStock' }"><strong>{{ s.inStock }}</strong><span>In stock</span></a></li>
+            <li class="low"><a routerLink="/admin/inventory" [queryParams]="{ status: 'Low' }"><strong>{{ s.lowStock }}</strong><span>Low stock</span></a></li>
+            <li class="out"><a routerLink="/admin/inventory" [queryParams]="{ status: 'Out' }"><strong>{{ s.outOfStock }}</strong><span>Out of stock</span></a></li>
+            <li><div><strong>{{ s.totalReserved }}</strong><span>Reserved for checkouts</span></div></li>
+          </ul>
+          @if (s.needsAttention.length) {
+            <h3 class="attention-title">Needs attention</h3>
+            <ul class="attention">
+              @for (item of s.needsAttention; track item.variantId) {
+                <li>
+                  <a [routerLink]="['/admin/inventory/variants', item.variantId]">
+                    <span class="attention-name"><strong>{{ item.productName }}</strong><small>{{ item.sku }} · {{ item.colorName }} / {{ item.sizeLabel }}</small></span>
+                    <span class="badge" [class]="badgeClass(item.status)">{{ item.available }} · {{ statusLabels[item.status] }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else if (s.trackedVariants) {
+            <p class="hint">Nothing is low or out of stock.</p>
+          } @else {
+            <p class="hint">No live products yet.</p>
+          }
+        } @else {
+          <p class="hint" role="status">Loading…</p>
+        }
+      </div>
+    </article>
+  }
+
+  <article class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Available now</h2>
+        <p>Pages your permissions open.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      @if (pages().length) {
+        <ul class="pages">
+          @for (page of pages(); track page.path) {
+            <li>
+              <a [routerLink]="page.path">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="page.icon" /></svg>
+                <span>{{ page.label }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hint">None of the back-office pages built so far match your permissions.</p>
+      }
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Your permissions</h2>
+        <p>Granted by your roles. Ask a super administrator if something is missing.</p>
+      </div>
+      <span class="badge">{{ currentUser.permissions.length }}</span>
+    </div>
+    <ul class="panel-body permissions">
+      @for (code of currentUser.permissions; track code) {
+        <li><span>{{ permissionLabel(code) }}</span><code>{{ code }}</code></li>
+      }
+    </ul>
+  </article>
+}

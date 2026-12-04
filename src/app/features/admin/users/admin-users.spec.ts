@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { administrator, API, customer, superAdministrator } from '../../../../testing/test-users';
 import { ApiUser } from '../../../core/auth/auth.models';
+import { Permissions, RoleInfo } from '../../../core/auth/permissions';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AdminUsers, suspensionEnd } from './admin-users';
 
@@ -14,6 +15,16 @@ describe('AdminUsers', () => {
   const listUrl = (query: string) => `${API}/admin/users?${query}`;
   const otherAdmin: ApiUser = { ...administrator, id: 'admin-2', email: 'second@example.test', firstName: 'Second', lastName: 'Admin' };
 
+  const role = (id: string, name: string, isSystem = false): RoleInfo =>
+    ({ id, name, description: '', isSystem, permissions: [], memberCount: 0 });
+  const allRoles: RoleInfo[] = [
+    role('r-customer', 'Customer', true),
+    role('r-super', 'SuperAdministrator', true),
+    role('r-admin', 'Administrator'),
+    role('r-orders', 'Order Manager'),
+  ];
+
+  /** Users with USER_ASSIGN_ROLE also load the role list for the role checkboxes. */
   const setup = (signedIn: ApiUser) => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
@@ -21,6 +32,7 @@ describe('AdminUsers', () => {
     fixture = TestBed.createComponent(AdminUsers);
     el = fixture.nativeElement;
     fixture.detectChanges();
+    if (signedIn.permissions.includes(Permissions.UserAssignRole)) http.expectOne(`${API}/admin/roles`).flush(allRoles);
   };
 
   afterEach(() => http.verify());
@@ -138,6 +150,8 @@ describe('AdminUsers', () => {
     expect(rows()[1].querySelector('button')?.textContent).toContain('Manage');
 
     await manage(2);
+    const roleLabels = [...el.querySelectorAll<HTMLLabelElement>('#user-manage label.checkbox-field')].map((l) => l.textContent?.trim());
+    expect(roleLabels).toEqual(['Super administrator', 'Administrator', 'Order Manager']); // from the API, never Customer
     const adminBox = [...el.querySelectorAll<HTMLLabelElement>('#user-manage label.checkbox-field')]
       .find((l) => l.textContent?.includes('Administrator') && !l.textContent.includes('Super'))!
       .querySelector('input')!;
@@ -151,6 +165,19 @@ describe('AdminUsers', () => {
     request.flush({ ...customer, roles: ['Administrator', 'Customer'] });
     await settle();
     expect(rows()[2].textContent).toContain('Administrator');
+  });
+
+  it('shows the list but no account actions to staff who can only view users', async () => {
+    setup({ ...administrator, id: 'viewer-1', permissions: [Permissions.UserView] });
+    await flushList([administrator, customer]);
+    expect(rows()[1].textContent).toContain('Maria Santos');
+    expect(rows()[1].querySelector('button')).toBeNull();
+  });
+
+  it('treats any staff role (not only Administrator) as super-admin-only to manage', async () => {
+    setup(administrator);
+    await flushList([administrator, { ...customer, id: 'om-1', roles: ['Customer', 'Order Manager'] }]);
+    expect(rows()[1].textContent).toContain('Super admin only');
   });
 
   it('searches by email, name or mobile number', async () => {

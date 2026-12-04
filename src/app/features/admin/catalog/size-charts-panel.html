@@ -1,0 +1,109 @@
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+
+<div class="toolbar">
+  <p class="hint">Measurements in centimetres. A chart for a main category also covers its subcategories; a brand chart wins over a general one.</p>
+  <button class="btn btn-primary btn-sm" type="button" (click)="startCreate()" [disabled]="editing() === 'new'">New size chart</button>
+</div>
+
+@if (editing() !== null) {
+  <form class="editor panel-body" (submit)="$event.preventDefault(); save()" novalidate aria-label="Size chart form">
+    <h3>{{ editing() === 'new' ? 'New size chart' : 'Edit size chart' }}</h3>
+    @if (formError()) { <p class="alert" role="alert">{{ formError() }}</p> }
+    <div class="form-row">
+      <div class="form-field">
+        <label for="chart-name">Name</label>
+        <input id="chart-name" type="text" maxlength="100" [value]="name()" (input)="name.set(value($event))" />
+      </div>
+      <div class="form-field">
+        <label for="chart-category">Category</label>
+        <select id="chart-category" (change)="categoryId.set(value($event))">
+          <option value="" [selected]="!categoryId()">Choose a category</option>
+          @for (c of categories(); track c.id) { <option [value]="c.id" [selected]="c.id === categoryId()">{{ c.label }}</option> }
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="chart-brand">Brand <span class="optional">(optional)</span></label>
+        <select id="chart-brand" (change)="brandId.set(value($event))">
+          <option value="" [selected]="!brandId()">All brands</option>
+          @for (b of brands(); track b.id) { <option [value]="b.id" [selected]="b.id === brandId()">{{ b.name }}</option> }
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="chart-group">Size group</label>
+        <select id="chart-group" (change)="sizeGroupId.set(value($event))">
+          @for (g of sizeGroups(); track g.id) { <option [value]="g.id" [selected]="g.id === sizeGroupId()">{{ g.name }}</option> }
+        </select>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>Measurements (cm)</legend>
+      <div class="table-wrap chart-grid">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Size</th>
+              @for (column of columns(); track $index; let i = $index) {
+                <th scope="col">
+                  <span class="column-head">
+                    <label class="sr-only" [for]="'col-' + i">Column {{ i + 1 }} name</label>
+                    <input class="cell-input" [id]="'col-' + i" type="text" maxlength="30" [value]="column" (input)="setColumn(i, $event)" placeholder="e.g. Chest" />
+                    <button class="icon-btn" type="button" (click)="removeColumn(i)" [attr.aria-label]="'Remove column ' + (column || i + 1)">✕</button>
+                  </span>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (size of sizes(); track size.id) {
+              <tr>
+                <th scope="row">{{ size.label }}</th>
+                @for (column of columns(); track $index; let i = $index) {
+                  <td>
+                    <input class="cell-input" type="text" maxlength="20" [value]="cell(size.id, i)" (input)="setCell(size.id, i, $event)"
+                      [attr.aria-label]="(column || 'Column ' + (i + 1)) + ' for ' + size.label" placeholder="e.g. 96-101" />
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Sizes left empty are not shown in the chart.</p>
+      <button class="btn btn-secondary btn-sm" type="button" (click)="addColumn()" [disabled]="columns().length >= maxColumns">Add column</button>
+    </fieldset>
+
+    <div class="form-field">
+      <label for="chart-note">How to measure <span class="optional">(optional)</span></label>
+      <input id="chart-note" type="text" maxlength="500" [value]="note()" (input)="note.set(value($event))" />
+    </div>
+    <div class="editor-actions">
+      <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save size chart' }}</button>
+      <button class="btn btn-secondary" type="button" (click)="editing.set(null)">Cancel</button>
+    </div>
+  </form>
+}
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th scope="col">Chart</th><th scope="col">Category</th><th scope="col">Brand</th><th scope="col">Sizes</th><th scope="col">Measurements</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      @for (chart of charts(); track chart.id) {
+        <tr>
+          <td data-label="Chart"><strong>{{ chart.name }}</strong></td>
+          <td data-label="Category">{{ chart.categoryName }}</td>
+          <td data-label="Brand">{{ chart.brandName ?? 'All brands' }}</td>
+          <td data-label="Sizes">{{ chart.sizeGroupName }} ({{ chart.rows.length }})</td>
+          <td data-label="Measurements"><span class="chips">@for (c of chart.columns; track c) { <span>{{ c }}</span> }</span></td>
+          <td class="actions">
+            <button class="btn btn-secondary btn-sm" type="button" (click)="startEdit(chart)">Edit</button>
+            <button class="btn btn-danger btn-sm" type="button" (click)="remove(chart)">Delete</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6" class="empty">{{ loading() ? 'Loading…' : 'No size charts yet.' }}</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,42 @@
+<div class="account-page wide-page">
+  <header class="page-header">
+    <p class="eyebrow">My account</p>
+    <h1>Wishlist</h1>
+    <p>Products you saved. Choose a size on the product page to add one to your bag.</p>
+  </header>
+  <app-account-nav />
+
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+  @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+  @if (loading()) {
+    <p class="hint" role="status">Loading…</p>
+  } @else if (!items().length) {
+    <div class="empty-wishlist">
+      <p>Nothing saved yet. Tap <strong>Wishlist</strong> on a product to keep it here.</p>
+      <a class="btn btn-primary" routerLink="/shop">Browse the shop</a>
+    </div>
+  } @else {
+    <ul class="wish-grid">
+      @for (item of live(); track item.productId) {
+        <li>
+          <app-product-card [product]="item.product!" />
+          <button class="link-button" type="button" [disabled]="busy() === item.productId" (click)="remove(item)"
+            [attr.aria-label]="'Remove ' + item.name + ' from wishlist'">Remove</button>
+        </li>
+      }
+    </ul>
+    @if (gone().length) {
+      <h2 class="gone-title">No longer available</h2>
+      <ul class="gone">
+        @for (item of gone(); track item.productId) {
+          <li>
+            <span>{{ item.name }}</span>
+            <button class="link-button" type="button" [disabled]="busy() === item.productId" (click)="remove(item)"
+              [attr.aria-label]="'Remove ' + item.name + ' from wishlist'">Remove</button>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

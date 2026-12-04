@@ -134,7 +134,7 @@ export class Login {
       const response = await firstValueFrom(this.auth.login(email, password));
       this.auth.setAuthenticatedSession(response.user);
       // Staff land in the back office, customers back on the store, unless a page asked for sign-in.
-      const fallback = isStaff(response.user.roles) ? '/admin' : '/';
+      const fallback = isStaff(response.user) ? '/admin' : '/';
       await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'), fallback), {
         replaceUrl: true,
       });

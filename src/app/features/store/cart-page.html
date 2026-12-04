@@ -1,0 +1,99 @@
+<section class="cart-page" aria-labelledby="cart-title">
+  <h1 id="cart-title">Your bag</h1>
+
+  @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+
+  @if (loading()) {
+    <p class="hint" role="status">Loading…</p>
+  } @else if (!cart().lines.length) {
+    <div class="empty">
+      <p>Your bag is empty.</p>
+      <a class="btn btn-primary" routerLink="/shop">Start shopping</a>
+    </div>
+  } @else {
+    <div class="layout">
+      <ul class="lines" aria-label="Items in your bag">
+        @for (line of cart().lines; track line.id) {
+          <li class="line" [class.unbuyable]="line.issue === 'Unavailable' || line.issue === 'SoldOut'">
+            <a class="thumb" [routerLink]="['/p', line.productSlug]" tabindex="-1" aria-hidden="true">
+              @if (line.imageUrl) { <img [src]="mediaUrl(line.imageUrl)" alt="" loading="lazy" /> }
+            </a>
+            <div class="details">
+              <a class="name" [routerLink]="['/p', line.productSlug]">{{ line.productName }}</a>
+              <p class="meta">{{ line.colorName }} / {{ line.sizeLabel }} · <span class="sku">{{ line.sku }}</span></p>
+              <p class="unit">
+                {{ formatPeso(line.unitPrice) }}
+                @if (line.compareAtPrice) { <s><span class="sr-only">Was </span>{{ formatPeso(line.compareAtPrice) }}</s> }
+              </p>
+              @if (notice(line.id); as n) {
+                <p class="issue" [class.warning]="n.issue === 'PriceChanged' || n.issue === 'QuantityReduced'" role="status">{{ n.message }}</p>
+              }
+              <div class="controls">
+                <label>
+                  <span class="sr-only">Quantity of {{ line.productName }} {{ line.colorName }} / {{ line.sizeLabel }}</span>
+                  <select [value]="line.quantity" (change)="setQuantity(line, $event)"
+                    [disabled]="busyLine() === line.id || line.maxQuantity === 0">
+                    @for (n of options(line); track n) { <option [value]="n" [selected]="n === line.quantity">{{ n }}</option> }
+                  </select>
+                </label>
+                <button class="link-button" type="button" [disabled]="busyLine() === line.id" (click)="remove(line)"
+                  [attr.aria-label]="'Remove ' + line.productName + ' ' + line.colorName + ' / ' + line.sizeLabel">Remove</button>
+              </div>
+            </div>
+            <p class="total">{{ line.lineTotal ? formatPeso(line.lineTotal) : '—' }}</p>
+          </li>
+        }
+      </ul>
+
+      <aside class="summary panel" aria-label="Bag summary">
+        <div class="panel-body">
+          <h2>Summary</h2>
+          <p class="row"><span>Subtotal ({{ cart().itemCount }} item{{ cart().itemCount === 1 ? '' : 's' }})</span><strong>{{ formatPeso(cart().subtotal) }}</strong></p>
+          @if (cart().coupon; as c) {
+            <div class="coupon" [class.inactive]="!c.applies">
+              <p class="row">
+                <span>Code <strong>{{ c.code }}</strong>@if (c.description) { <small>{{ c.description }}</small> }</span>
+                <span>@if (c.applies) { @if (c.freeShipping) { Free shipping } @else { −{{ formatPeso(c.discount) }} } } @else { Not applied }</span>
+              </p>
+              @if (c.message) { <p class="coupon-message" role="status">{{ c.message }}</p> }
+              <button class="link-button" type="button" [disabled]="couponBusy()" (click)="removeCoupon()" [attr.aria-label]="'Remove code ' + c.code">Remove code</button>
+            </div>
+          } @else {
+            <form class="coupon-form" (submit)="$event.preventDefault(); applyCoupon()" aria-label="Coupon code">
+              <label class="sr-only" for="coupon-code">Coupon code</label>
+              <input id="coupon-code" type="text" [formControl]="couponCode" placeholder="Coupon code" maxlength="30" autocomplete="off" autocapitalize="characters" />
+              <button class="btn btn-secondary btn-sm" type="submit" [disabled]="couponBusy()">Apply</button>
+            </form>
+          }
+          @if (couponError()) { <p class="alert" role="alert">{{ couponError() }}</p> }
+          @if (cart().discount) {
+            <p class="row total"><span>After discount</span><strong>{{ formatPeso(cart().subtotal - cart().discount) }}</strong></p>
+          }
+          <p class="hint">Shipping is calculated at checkout.</p>
+          @if (cart().freeShippingThreshold; as threshold) {
+            <div class="free-shipping">
+              @if (cart().freeShippingRemaining) {
+                <p>Spend {{ formatPeso(cart().freeShippingRemaining!) }} more for free shipping (orders {{ formatPeso(threshold) }}+).</p>
+              } @else {
+                <p><strong>You get free shipping.</strong></p>
+              }
+              <div class="meter" role="progressbar" aria-label="Progress to free shipping" aria-valuemin="0" aria-valuemax="100"
+                [attr.aria-valuenow]="freeShippingPercent()"><span [style.width.%]="freeShippingPercent()"></span></div>
+            </div>
+          }
+          @if (cart().hasIssues) {
+            <p class="alert" role="alert">Remove sold-out or unavailable items before checking out.</p>
+          }
+          @if (cart().hasIssues) {
+            <button class="btn btn-primary checkout" type="button" disabled>Checkout</button>
+          } @else {
+            <a class="btn btn-primary checkout" routerLink="/checkout">Checkout</a>
+          }
+          <p class="hint">Your bag is kept on this device as a guest, and in your account once you sign in.</p>
+          <a class="continue" routerLink="/shop">Continue shopping</a>
+        </div>
+      </aside>
+    </div>
+  }
+</section>

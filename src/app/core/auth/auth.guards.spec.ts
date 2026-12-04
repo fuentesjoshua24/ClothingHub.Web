@@ -1,28 +1,25 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
-import { authGuard, roleGuard } from './auth.guards';
-import { administrator, customer, superAdministrator } from '../../../testing/test-users';
-import { ApiUser, STAFF_ROLES } from './auth.models';
+import { authGuard, permissionGuard } from './auth.guards';
+import { administrator, customer, productManager, superAdministrator } from '../../../testing/test-users';
+import { ApiUser } from './auth.models';
 import { AuthService } from './auth.service';
+import { Permissions } from './permissions';
 
 describe('auth guards', () => {
   let user: ApiUser | null;
 
   beforeEach(() => {
     user = null;
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        {
-          provide: AuthService,
-          useValue: {
-            ensureSession: () => Promise.resolve(user),
-            hasAnyRole: (roles: string[]) => !roles?.length || roles.some((r) => user?.roles.includes(r)),
-          },
-        },
-      ],
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const auth = TestBed.inject(AuthService);
+    vi.spyOn(auth, 'ensureSession').mockImplementation(() => {
+      auth.currentUser.set(user);
+      return Promise.resolve(user);
     });
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   const run = (guard: typeof authGuard, data: Record<string, unknown> = {}, url = '/admin/users') =>
     TestBed.runInInjectionContext(() =>
@@ -36,18 +33,30 @@ describe('auth guards', () => {
     expect(serialize(await run(authGuard))).toBe('/login?returnUrl=%2Fadmin%2Fusers');
   });
 
-  it('lets administrators into admin routes', async () => {
-    user = administrator;
-    expect(await run(roleGuard, { roles: STAFF_ROLES })).toBe(true);
+  it('lets any staff member into the back office (no permission listed)', async () => {
+    for (const staff of [administrator, superAdministrator, productManager]) {
+      user = staff;
+      expect(await run(permissionGuard)).toBe(true);
+    }
   });
 
-  it('lets super administrators into admin routes', async () => {
-    user = superAdministrator;
-    expect(await run(roleGuard, { roles: STAFF_ROLES })).toBe(true);
-  });
-
-  it('redirects customers away from admin routes', async () => {
+  it('sends customers from the back office to the store', async () => {
     user = customer;
-    expect(serialize(await run(roleGuard, { roles: STAFF_ROLES }))).toBe('/');
+    expect(serialize(await run(permissionGuard))).toBe('/');
+  });
+
+  it('lets staff open a page when they hold one of its permissions', async () => {
+    user = administrator;
+    expect(await run(permissionGuard, { permissions: [Permissions.UserView] })).toBe(true);
+  });
+
+  it('sends staff without the page permission to the back-office overview', async () => {
+    user = productManager;
+    expect(serialize(await run(permissionGuard, { permissions: [Permissions.UserView] }))).toBe('/admin');
+  });
+
+  it('sends customers away from permission pages to the store', async () => {
+    user = customer;
+    expect(serialize(await run(permissionGuard, { permissions: [Permissions.AuditView] }))).toBe('/');
   });
 });

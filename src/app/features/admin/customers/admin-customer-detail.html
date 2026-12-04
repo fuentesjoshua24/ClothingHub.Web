@@ -1,0 +1,117 @@
+<a class="back-link" routerLink="/admin/customers">← Customers</a>
+
+@if (loading()) {
+  <p class="hint" role="status">Loading…</p>
+} @else if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+} @else if (data(); as d) {
+  <header class="page-header">
+    <p class="eyebrow">Customer</p>
+    <h1>{{ d.customer.firstName }} {{ d.customer.lastName }}</h1>
+    <p>{{ d.customer.email }} · joined {{ d.customer.createdAt | date: 'MMM d, y' : '+0800' }} · {{ d.roles.join(', ') }}</p>
+  </header>
+
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+  @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
+
+  <section class="stats" aria-label="Customer summary">
+    <div class="panel stat"><span>Orders</span><strong>{{ d.customer.orderCount }}</strong></div>
+    <div class="panel stat"><span>Lifetime spend</span><strong>{{ formatPeso(d.customer.lifetimeSpend) }}</strong></div>
+    <div class="panel stat"><span>Last order</span><strong>{{ d.customer.lastOrderAt ? (d.customer.lastOrderAt | date: 'MMM d, y' : '+0800') : '—' }}</strong></div>
+    <div class="panel stat"><span>Status</span><strong>{{ d.customer.status }}</strong>
+      @if (d.customer.suspendedUntil) { <small>until {{ d.customer.suspendedUntil | date: 'MMM d, y' : '+0800' }}</small> }</div>
+  </section>
+
+  <div class="columns">
+    <div class="main">
+      <article class="panel"><div class="panel-body">
+        <div class="title-row"><h2>Profile</h2>
+          @if (canUpdate() && !editing()) { <button class="btn btn-secondary btn-sm" type="button" (click)="edit()">Edit</button> }</div>
+        @if (editing()) {
+          <form class="grid-form" [formGroup]="profile" (ngSubmit)="saveProfile()" aria-label="Edit profile" novalidate>
+            <div class="form-field"><label for="c-first">First name</label><input id="c-first" type="text" formControlName="firstName" /></div>
+            <div class="form-field"><label for="c-last">Last name</label><input id="c-last" type="text" formControlName="lastName" /></div>
+            <div class="form-field"><label for="c-phone">Mobile number</label><input id="c-phone" type="tel" formControlName="phoneNumber" placeholder="0917 123 4567" /></div>
+            <label class="checkbox-field"><input type="checkbox" formControlName="marketingOptIn" /> Agreed to marketing emails</label>
+            <div class="wide actions">
+              <button class="btn btn-primary" type="submit" [disabled]="busy()">Save</button>
+              <button class="btn btn-secondary" type="button" (click)="editing.set(false)">Cancel</button>
+            </div>
+          </form>
+        } @else {
+          <dl class="facts">
+            <div><dt>Mobile</dt><dd>{{ d.customer.phoneNumber ? formatPhone(d.customer.phoneNumber) : '—' }}</dd></div>
+            <div><dt>Email verified</dt><dd>{{ d.emailVerified ? 'Yes' : 'No' }}</dd></div>
+            <div><dt>Marketing</dt><dd>{{ d.marketingOptIn ? 'Opted in' : 'Not opted in' }}</dd></div>
+          </dl>
+        }
+      </div></article>
+
+      <article class="panel"><div class="panel-body">
+        <h2>Recent orders</h2>
+        @if (d.recentOrders.length) {
+          <ul class="orders">
+            @for (o of d.recentOrders; track o.number) {
+              <li>
+                @if (canViewOrders()) { <a [routerLink]="['/admin/orders', o.number]"><strong>{{ o.number }}</strong></a> } @else { <strong>{{ o.number }}</strong> }
+                <span class="hint">{{ o.placedAt | date: 'MMM d, y' : '+0800' }}</span>
+                <span class="badge" [class]="orderStatusClass(o.status)">{{ statusLabels[o.status] }}</span>
+                <span class="amount">{{ formatPeso(o.total) }}</span>
+              </li>
+            }
+          </ul>
+        } @else { <p class="hint">No orders yet.</p> }
+      </div></article>
+
+      <article class="panel"><div class="panel-body">
+        <h2>Addresses</h2>
+        @for (a of d.addresses; track a.id) {
+          <p class="address"><strong>{{ a.label || a.recipientName }}</strong>@if (a.isDefault) { <span class="badge">Default</span> }<br />
+            <span class="hint">{{ a.recipientName }} · {{ formatPhone(a.phone) }} · {{ formatAddress(a) }}</span></p>
+        } @empty { <p class="hint">No saved addresses.</p> }
+      </div></article>
+    </div>
+
+    <div class="side">
+      @if (canSuspend()) {
+        <article class="panel"><div class="panel-body">
+          <h2>Account status</h2>
+          <form class="stack" (submit)="$event.preventDefault(); saveStatus()" aria-label="Account status">
+            <div class="form-field">
+              <label for="c-status">Status</label>
+              <select id="c-status" [formControl]="status">
+                @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+              </select>
+            </div>
+            @if (status.value === 'Suspended') {
+              <div class="form-field">
+                <label for="c-until">Suspended until (end of day)</label>
+                <input id="c-until" type="date" [formControl]="suspendUntil" />
+              </div>
+            }
+            <button class="btn btn-secondary" type="submit" [disabled]="busy()">Save status</button>
+          </form>
+        </div></article>
+      }
+
+      <article class="panel"><div class="panel-body">
+        <h2>Internal notes</h2>
+        <p class="hint">Only staff see these.</p>
+        @if (canUpdate()) {
+          <form class="stack" (submit)="$event.preventDefault(); addNote()" aria-label="Add note">
+            <div class="form-field">
+              <label for="c-note">New note</label>
+              <textarea id="c-note" rows="3" [formControl]="note" maxlength="1000"></textarea>
+            </div>
+            <button class="btn btn-secondary" type="submit" [disabled]="busy()">Add note</button>
+          </form>
+        }
+        <ul class="notes">
+          @for (n of d.notes; track n.id) {
+            <li><p>{{ n.text }}</p><small>{{ n.authorName }} · {{ n.createdAt | date: 'MMM d, y, h:mm a' : '+0800' }}</small></li>
+          } @empty { <li class="hint">No notes yet.</li> }
+        </ul>
+      </div></article>
+    </div>
+  </div>
+}

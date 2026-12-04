@@ -1,0 +1,65 @@
+<div class="account-page">
+  <header class="page-header heading-row">
+    <div>
+      <p class="eyebrow">My account</p>
+      <h1>Addresses</h1>
+      <p>Save up to {{ max }} delivery addresses. The default one is suggested at checkout.</p>
+    </div>
+  </header>
+  <app-account-nav />
+
+  @if (message()) { <p class="alert alert-success" role="status">{{ message() }}</p> }
+  @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+  @if (editing() !== null) {
+    <article class="panel">
+      <div class="panel-header"><div><h2>{{ editing() ? 'Edit address' : 'New address' }}</h2></div></div>
+      <form class="panel-body address-form" [formGroup]="form" (ngSubmit)="save()" aria-label="Address" novalidate>
+        @if (formError()) { <p class="alert wide" role="alert">{{ formError() }}</p> }
+        <app-address-fields class="wide" [form]="form.controls.address" [regions]="regions()" prefix="addr" />
+        <div class="form-field">
+          <label for="addr-label">Label <span class="optional">(optional)</span></label>
+          <input id="addr-label" type="text" formControlName="label" maxlength="30" placeholder="Home, Office…" />
+        </div>
+        <label class="checkbox-field wide"><input type="checkbox" formControlName="isDefault" /> Use as my default address</label>
+        <div class="wide actions">
+          <button class="btn btn-primary" type="submit" [disabled]="busy()">Save address</button>
+          <button class="btn btn-secondary" type="button" (click)="close()">Cancel</button>
+        </div>
+      </form>
+    </article>
+  }
+
+  @if (loading()) {
+    <p class="hint" role="status">Loading…</p>
+  } @else {
+    @if (editing() === null && list().length < max) {
+      <p><button class="btn btn-primary" type="button" (click)="open()">Add an address</button></p>
+    }
+    @if (!list().length && editing() === null) {
+      <p class="hint">You have no saved addresses yet.</p>
+    }
+    <ul class="address-list">
+      @for (a of list(); track a.id) {
+        <li class="panel address">
+          <div class="panel-body">
+            <p class="address-title">
+              <strong>{{ a.label || a.recipientName }}</strong>
+              @if (a.isDefault) { <span class="badge badge-success">Default</span> }
+            </p>
+            <p>{{ a.recipientName }} · {{ formatPhone(a.phone) }}</p>
+            <p class="hint">{{ formatAddress(a) }}</p>
+            <p class="hint">{{ a.regionName }}</p>
+            <div class="actions">
+              <button class="btn btn-secondary btn-sm" type="button" [disabled]="busy()" (click)="open(a)" [attr.aria-label]="'Edit address for ' + a.recipientName + (a.label ? ' (' + a.label + ')' : '')">Edit</button>
+              @if (!a.isDefault) {
+                <button class="btn btn-secondary btn-sm" type="button" [disabled]="busy()" (click)="makeDefault(a)">Make default</button>
+              }
+              <button class="btn btn-danger btn-sm" type="button" [disabled]="busy()" (click)="remove(a)" [attr.aria-label]="'Delete address for ' + a.recipientName + (a.label ? ' (' + a.label + ')' : '')">Delete</button>
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</div>

@@ -11,6 +11,7 @@
       <a
         [routerLink]="item.path"
         routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
         ariaCurrentWhenActive="page"
         (click)="closed.emit()"
       >

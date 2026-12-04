@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiUser, formatPhone, NAME_MAX_LENGTH, primaryRoleLabel } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorMessage } from '../../core/http/api-error';
+import { AccountNav } from './account-nav';
 import { philippineMobile } from '../../shared/validators/phone.validators';
 import {
   matchFields,
@@ -18,11 +19,11 @@ const nameValidators = [Validators.required, Validators.maxLength(NAME_MAX_LENGT
 
 /**
  * Customer account: personal details (name, mobile, marketing consent), email verification and password change.
- * Addresses, orders, wishlist and returns are added by later batches (PRD §6.6).
+ * Addresses and the wishlist have their own pages (Batch 5); orders and returns come later (PRD §6.6).
  */
 @Component({
   selector: 'app-account',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, AccountNav],
   templateUrl: './account.html',
   styleUrl: './account.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
