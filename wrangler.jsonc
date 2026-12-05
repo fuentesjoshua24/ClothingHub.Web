@@ -11,6 +11,6 @@
     "not_found_handling": "single-page-application"
   },
   "vars": {
-    "API_ORIGIN": "https://iconnect-api.runasp.net" //"https://clothinghub-api.runasp.net" //temproray hosting
+    "API_ORIGIN": "https://iconnect-api.runasp.net" //"https://clothinghub-api.runasp.net"  //temproray hosting
   }
 }
