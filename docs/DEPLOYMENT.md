@@ -71,6 +71,9 @@ Password recovery also exchanges a verified code for a one-time reset grant, val
 existing `Jwt__Secret`; no additional secret is needed. A super administrator with `USER_ASSIGN_ROLE` can invite staff
 from Admin → Users; the invitee sets their own password and accepts the terms. The invitation email links to the web
 app's `/accept-invitation` page, so `App__FrontendUrl` must be correct.
+Customers who close registration before verification can request a new code from the login screen using their email;
+the resend response is generic and does not reveal whether the account exists or needs verification. Expiring an OTP
+does not delete the pending account; no automatic cleanup policy is currently configured.
 
 The migration script deliberately does **not** create a SuperAdministrator or contain a password. After applying it,
 set `Bootstrap__SuperAdminEmail` and `Bootstrap__SuperAdminPassword` as host environment variables, then start the API.

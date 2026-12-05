@@ -468,12 +468,22 @@ sequenceDiagram
   C->>W: Enters code at /verify-email
   W->>A: POST /api/auth/verify-email (email, code)
   A->>D: W users.EmailVerifiedAt, clear code and attempts
+  opt Customer closed the browser or lost the OTP
+    C->>W: Clicks "Didn't verify your email? Resend a code"
+    C->>W: Enters email only
+    W->>A: POST /api/auth/resend-verification
+    A->>D: Lookup account; if pending, replace OTP hash and expiry
+    A->>M: Send new six-digit code (one-hour expiry)
+    A-->>W: Same generic response for pending, verified and unknown emails
+    W-->>C: Offer code entry; no account-existence disclosure
+  end
+  Note over D: OTP expiry invalidates the code only; pending accounts are not automatically deleted
   C->>W: Sign in
   W->>A: POST /api/auth/login (rate limited, lockout)
   A->>D: R users · W users (FailedLoginCount / LockoutEndsAt)
   Note over A: If Auth:RequireEmailVerification is true, unverified sign-in and sessions are refused
-  C->>W: Forgot password (or Send a new code)
-  W->>A: POST /api/auth/forgot-password | /resend-verification
+  C->>W: Forgot password
+  W->>A: POST /api/auth/forgot-password
   Note over A: SMTP settings missing - 503 problem sending email, contact the store administrator (before any account lookup)
   A->>D: W users.PasswordResetTokenHash = HMAC(code)
   A->>M: Six-digit reset code (valid 1 hour)

@@ -119,6 +119,51 @@ describe('Login component', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Incorrect email or password');
   });
 
+  it('lets an unverified customer request a new code using only their email', async () => {
+    create();
+    type('#login-email', 'pending@example.test');
+    clickLink('Resend a code');
+
+    expect(el.querySelector('h1')?.textContent).toContain('Resend verification code');
+    expect(el.querySelector<HTMLInputElement>('#resend-verification-email')?.value).toBe('pending@example.test');
+    expect(el.querySelector('form input[type="password"]')).toBeNull();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    type('#resend-verification-email', ' pending@example.test ');
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    const request = http.expectOne(`${API}/auth/resend-verification`);
+    expect(request.request.body).toEqual({ email: 'pending@example.test' });
+    request.flush({
+      message: 'If the account needs verification and email delivery is available, a new code has been sent.',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('If the account needs verification');
+    expect(el.textContent).toContain('If a code arrives, enter it within 1 hour.');
+    el.querySelector<HTMLButtonElement>('.btn-secondary')!.click();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/verify-email'], {
+      queryParams: { email: 'pending@example.test' },
+    });
+  });
+
+  it('shows the configured email-delivery error if the resend endpoint is unavailable', async () => {
+    create();
+    clickLink('Resend a code');
+    type('#resend-verification-email', 'pending@example.test');
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne(`${API}/auth/resend-verification`).flush(
+      { title: "There's a problem sending email right now. Please contact the store administrator." },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('contact the store administrator');
+    expect(el.querySelector('.btn-secondary')).toBeNull();
+  });
+
   it('shows the lockout message when the account is locked', async () => {
     create();
     signIn('customer@example.test', 'wrong').flush(

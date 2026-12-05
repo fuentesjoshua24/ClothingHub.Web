@@ -14,7 +14,14 @@ import {
   PASSWORD_MAX_LENGTH,
 } from '../../shared/validators/password.validators';
 
-export type AuthMode = 'login' | 'register' | 'forgot' | 'reset-code' | 'reset' | 'invitation';
+export type AuthMode =
+  | 'login'
+  | 'register'
+  | 'forgot'
+  | 'resend-verification'
+  | 'reset-code'
+  | 'reset'
+  | 'invitation';
 
 const emailValidators = [Validators.required, Validators.email, Validators.maxLength(EMAIL_MAX_LENGTH)];
 const nameValidators = [Validators.required, Validators.maxLength(NAME_MAX_LENGTH), Validators.pattern(/\S/)];
@@ -84,6 +91,10 @@ export class Login {
     email: new FormControl('', { nonNullable: true, validators: emailValidators }),
   });
 
+  readonly resendVerificationForm = new FormGroup({
+    email: new FormControl('', { nonNullable: true, validators: emailValidators }),
+  });
+
   readonly resetCodeForm = new FormGroup({
     email: new FormControl('', { nonNullable: true, validators: emailValidators }),
     code: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^\d{6}$/)] }),
@@ -138,6 +149,9 @@ export class Login {
   }
 
   setMode(mode: AuthMode): void {
+    if (mode === 'resend-verification' && !this.resendVerificationForm.controls.email.value) {
+      this.resendVerificationForm.controls.email.setValue(this.loginForm.controls.email.value.trim());
+    }
     this.mode.set(mode);
     this.errorMessage.set('');
     this.successMessage.set('');
@@ -182,6 +196,23 @@ export class Login {
       this.mode.set('reset-code');
       this.successMessage.set(response.message);
     });
+  }
+
+  submitResendVerification(): Promise<void> {
+    return this.submit(
+      this.resendVerificationForm,
+      'Unable to request a verification code. Please try again.',
+      async () => {
+        const { email } = this.resendVerificationForm.getRawValue();
+        const response = await firstValueFrom(this.auth.resendVerification(email));
+        this.successMessage.set(response.message);
+      },
+    );
+  }
+
+  continueToEmailVerification(): Promise<boolean> {
+    const email = this.resendVerificationForm.controls.email.value.trim();
+    return this.router.navigate(['/verify-email'], { queryParams: { email } });
   }
 
   submitResetCode(): Promise<void> {
