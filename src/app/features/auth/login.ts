@@ -169,8 +169,9 @@ export class Login {
         this.auth.register({ firstName, lastName, email, phoneNumber, password, marketingOptIn, acceptTerms }),
       );
       this.successMessage.set(response.message);
-      const queryParams = response.emailSent === false ? { email, emailUnavailable: 'true' } : { email };
-      await this.router.navigate(['/verify-email'], { queryParams, replaceUrl: true });
+      // If the code cannot be emailed the API creates no account and answers 503; submit() shows that message here,
+      // on the registration form, with the details still filled in.
+      await this.router.navigate(['/verify-email'], { queryParams: { email }, replaceUrl: true });
     });
   }
 

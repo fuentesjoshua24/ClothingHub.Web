@@ -188,21 +188,20 @@ describe('Login component', () => {
     expect(TestBed.inject(AuthService).currentUser()).toBeNull();
   });
 
-  it('opens the verify page with the email warning when the API could not send the code', async () => {
+  it('stays on the registration form with the details kept when the code cannot be emailed', async () => {
     create();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     fillRegistration();
     el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
-    http.expectOne(`${API}/auth/register`).flush(
-      { message: "Your account was created, but there's a problem sending email right now.", emailSent: false },
-      { status: 201, statusText: 'Created' },
-    );
+    const title = "We couldn't send a verification code to this email address. Check that it is typed correctly and try again. " +
+      "If it still doesn't work, please contact the store administrator.";
+    http.expectOne(`${API}/auth/register`).flush({ title, status: 503 }, { status: 503, statusText: 'Service Unavailable' });
     await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/verify-email'], {
-      queryParams: { email: 'new@example.test', emailUnavailable: 'true' },
-      replaceUrl: true,
-    });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(title);
+    expect(el.querySelector<HTMLInputElement>('#register-email')!.value).toBe('new@example.test'); // to correct and retry
   });
 
   it('never pre-ticks marketing consent and sends no phone when it is left empty', async () => {

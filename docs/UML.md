@@ -4,7 +4,8 @@
 > table, column, relationship, status or flow changes** (see CLAUDE.md). Diagrams are Mermaid: they render on GitHub and
 > in VS Code (Markdown preview with Mermaid support).
 >
-> Last updated: 2026-12-05 (email-unavailable warnings and 20 s SMTP limit; before that OTP authentication, staff
+> Last updated: 2026-12-05 (registration sends the code before saving, nothing kept on failure; email-unavailable
+> warnings and 20 s SMTP limit; before that OTP authentication, staff
 > invitations and operational deployment seeds) — schema = 12 migrations
 > (InitialCreate … AuthOtpStaffInvitations), 48 tables + `__EFMigrationsHistory`. Deploy script includes the EF
 > migrations and idempotent non-secret operational seed data.
@@ -453,13 +454,16 @@ sequenceDiagram
   participant M as SMTP
   C->>W: Register (email, names, password, terms)
   W->>A: POST /api/auth/register
-  A->>D: W users, role_mapping (Customer), HMAC(code) · Save
-  A->>M: Six-digit email code (valid 1 hour), at most 20 s for connect + send
+  A->>D: R users (email free?)
+  A->>M: Six-digit email code (valid 1 hour), at most 20 s for connect + send, BEFORE anything is saved
   alt email sent
-    A-->>W: 201 message, emailSent = true (no session)
-  else SMTP not configured, unreachable or refused
-    A-->>W: 201 message, emailSent = false (account kept)
-    W-->>C: /verify-email warning - problem sending email, contact the store administrator
+    A->>D: W users, role_mapping (Customer), HMAC(code) · Save
+    A-->>W: 201 message (no session)
+    W-->>C: /verify-email
+  else SMTP not configured, unreachable or refusing the address
+    Note over A,D: nothing written - no account is kept
+    A-->>W: 503 - could not send a code, check the address and retry, or contact the store administrator
+    W-->>C: stays on the registration form with the details filled in
   end
   C->>W: Enters code at /verify-email
   W->>A: POST /api/auth/verify-email (email, code)

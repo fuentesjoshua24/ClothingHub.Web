@@ -19,7 +19,6 @@ export class VerifyEmail implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly email = signal('');
-  readonly emailUnavailable = signal(false);
   readonly state = signal<VerifyState>('ready');
   readonly message = signal('');
   readonly code = new FormControl('', {
@@ -30,7 +29,6 @@ export class VerifyEmail implements OnInit {
   ngOnInit(): void {
     const query = this.route.snapshot.queryParamMap;
     this.email.set(query.get('email')?.trim() ?? '');
-    this.emailUnavailable.set(query.get('emailUnavailable') === 'true');
   }
 
   async verify(): Promise<void> {
