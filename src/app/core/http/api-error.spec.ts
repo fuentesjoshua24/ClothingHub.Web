@@ -31,4 +31,10 @@ describe('apiErrorMessage', () => {
   it('never surfaces server error details', () => {
     expect(apiErrorMessage(httpError(500, { title: 'stack trace' }), 'fallback')).toBe('fallback');
   });
+
+  it('shows the API message when a service the request needs is unavailable (503)', () => {
+    const title = "There's a problem sending email right now. Please contact the store administrator.";
+    expect(apiErrorMessage(httpError(503, { title }), 'fallback')).toBe(title);
+    expect(apiErrorMessage(httpError(503), 'fallback')).toBe('fallback');
+  });
 });

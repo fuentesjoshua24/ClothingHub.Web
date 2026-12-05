@@ -30,6 +30,9 @@ export function apiErrorMessage(
   const override = overrides[error.status];
   if (override) return override;
 
+  // 503: a service the request needs is down (e.g. email delivery); the API's title says what to do.
+  if (error.status === 503 && problem?.title) return problem.title;
+
   const firstValidationError = problem?.errors ? Object.values(problem.errors)[0]?.[0] : undefined;
   if (error.status >= 400 && error.status < 500) {
     return firstValidationError || problem?.detail || problem?.title || fallback;

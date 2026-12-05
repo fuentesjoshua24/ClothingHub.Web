@@ -188,6 +188,23 @@ describe('Login component', () => {
     expect(TestBed.inject(AuthService).currentUser()).toBeNull();
   });
 
+  it('opens the verify page with the email warning when the API could not send the code', async () => {
+    create();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    fillRegistration();
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne(`${API}/auth/register`).flush(
+      { message: "Your account was created, but there's a problem sending email right now.", emailSent: false },
+      { status: 201, statusText: 'Created' },
+    );
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(['/verify-email'], {
+      queryParams: { email: 'new@example.test', emailUnavailable: 'true' },
+      replaceUrl: true,
+    });
+  });
+
   it('never pre-ticks marketing consent and sends no phone when it is left empty', async () => {
     create();
     fillRegistration();

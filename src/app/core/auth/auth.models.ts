@@ -123,6 +123,8 @@ export interface PasswordResetGrantResponse {
 
 export interface MessageResponse {
   message: string;
+  /** Set when the action tried to send an email; false = it could not be delivered. */
+  emailSent?: boolean | null;
 }
 
 export interface PagedResult<T> {

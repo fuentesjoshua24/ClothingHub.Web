@@ -169,9 +169,7 @@ export class Login {
         this.auth.register({ firstName, lastName, email, phoneNumber, password, marketingOptIn, acceptTerms }),
       );
       this.successMessage.set(response.message);
-      const queryParams = response.message.includes('verification email could not be sent')
-        ? { email, emailUnavailable: 'true' }
-        : { email };
+      const queryParams = response.emailSent === false ? { email, emailUnavailable: 'true' } : { email };
       await this.router.navigate(['/verify-email'], { queryParams, replaceUrl: true });
     });
   }

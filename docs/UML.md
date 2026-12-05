@@ -4,7 +4,8 @@
 > table, column, relationship, status or flow changes** (see CLAUDE.md). Diagrams are Mermaid: they render on GitHub and
 > in VS Code (Markdown preview with Mermaid support).
 >
-> Last updated: 2026-12-05 (OTP authentication, staff invitations and operational deployment seeds) — schema = 12 migrations
+> Last updated: 2026-12-05 (email-unavailable warnings and 20 s SMTP limit; before that OTP authentication, staff
+> invitations and operational deployment seeds) — schema = 12 migrations
 > (InitialCreate … AuthOtpStaffInvitations), 48 tables + `__EFMigrationsHistory`. Deploy script includes the EF
 > migrations and idempotent non-secret operational seed data.
 
@@ -453,24 +454,30 @@ sequenceDiagram
   C->>W: Register (email, names, password, terms)
   W->>A: POST /api/auth/register
   A->>D: W users, role_mapping (Customer), HMAC(code) · Save
-  A-->>W: 201 + verification message (no session)
-  A->>M: Six-digit email code (valid 1 hour)
+  A->>M: Six-digit email code (valid 1 hour), at most 20 s for connect + send
+  alt email sent
+    A-->>W: 201 message, emailSent = true (no session)
+  else SMTP not configured, unreachable or refused
+    A-->>W: 201 message, emailSent = false (account kept)
+    W-->>C: /verify-email warning - problem sending email, contact the store administrator
+  end
   C->>W: Enters code at /verify-email
   W->>A: POST /api/auth/verify-email (email, code)
-  A->>D: W users.EmailVerifiedAt; clear code and attempts
+  A->>D: W users.EmailVerifiedAt, clear code and attempts
   C->>W: Sign in
   W->>A: POST /api/auth/login (rate limited, lockout)
   A->>D: R users · W users (FailedLoginCount / LockoutEndsAt)
   Note over A: If Auth:RequireEmailVerification is true, unverified sign-in and sessions are refused
-  C->>W: Forgot password
-  W->>A: POST /api/auth/forgot-password
+  C->>W: Forgot password (or Send a new code)
+  W->>A: POST /api/auth/forgot-password | /resend-verification
+  Note over A: SMTP settings missing - 503 problem sending email, contact the store administrator (before any account lookup)
   A->>D: W users.PasswordResetTokenHash = HMAC(code)
   A->>M: Six-digit reset code (valid 1 hour)
   C->>W: Enters code, then chooses a new password
   W->>A: POST /api/auth/verify-password-reset-code
   A->>D: Exchange OTP hash for one-time grant hash (valid 1 hour)
   W->>A: POST /api/auth/reset-password
-  A->>D: Consume grant; W users.PasswordHash, SessionVersion+1 (all sessions end)
+  A->>D: Consume grant, W users.PasswordHash, SessionVersion+1 (all sessions end)
 ```
 
 ### 4.1.1 SuperAdministrator staff invitation
@@ -489,7 +496,7 @@ sequenceDiagram
   A->>M: Six-digit invitation code (valid 1 hour)
   I->>W: Open /accept-invitation and enter code, password and terms acceptance
   W->>A: POST /api/auth/accept-invitation
-  A->>D: Verify code; W PasswordHash, EmailVerifiedAt, TermsAcceptedAt; clear pending state
+  A->>D: Verify code, W PasswordHash, EmailVerifiedAt, TermsAcceptedAt, clear pending state
   I->>W: Sign in with newly chosen password
 ```
 
@@ -649,7 +656,7 @@ sequenceDiagram
   else Matching account exists, no admin exists
     A->>DB: Promote configured account and record audit entry
   else SuperAdministrator already exists
-    A->>DB: Leave accounts unchanged; ignore bootstrap settings
+    A->>DB: Leave accounts unchanged, ignore bootstrap settings
   end
   O->>A: Remove Bootstrap secrets after confirming first sign-in
 ```

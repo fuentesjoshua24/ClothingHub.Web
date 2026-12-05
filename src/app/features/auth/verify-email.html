@@ -9,7 +9,8 @@
     </div>
 
     @if (emailUnavailable()) {
-      <p class="alert" role="alert">We could not deliver the code. Contact an administrator to verify your email.</p>
+      <p class="alert alert-warning" role="alert">Your account was created, but there's a problem sending email right now, so we
+        couldn't send your verification code. Please contact the store administrator to verify your email.</p>
     }
 
     @if (message()) {
