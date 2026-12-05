@@ -68,13 +68,15 @@ describe('Account', () => {
     expect(el.textContent).not.toContain('Send verification email');
   });
 
-  it('offers to resend the verification email when delivery is configured', async () => {
+  it('offers to resend the verification code when delivery is configured', async () => {
     await setup(customer, true);
-    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Send verification email'))!.click();
-    http.expectOne(`${API}/auth/resend-verification`).flush({ message: 'A new verification link has been sent.' });
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Send verification code'))!.click();
+    const request = http.expectOne(`${API}/auth/resend-verification`);
+    expect(request.request.body).toEqual({ email: customer.email });
+    request.flush({ message: 'If the account needs verification, a new code has been sent.' });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(el.querySelector('[role="status"]')?.textContent).toContain('A new verification link has been sent.');
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('a new code has been sent.');
   });
 
   it('saves names, mobile number and marketing consent and updates the session user', async () => {

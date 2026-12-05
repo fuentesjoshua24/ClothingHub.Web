@@ -3,20 +3,45 @@
     <div class="auth-heading">
       <p class="eyebrow">Email verification</p>
       <h1 id="verify-title">Confirm your email</h1>
+      @if (email()) {
+        <p>Enter the six-digit code sent to {{ email() }}. It expires in 1 hour.</p>
+      }
     </div>
-    @switch (state()) {
-      @case ('working') {
-        <p role="status">Checking your link…</p>
-      }
-      @case ('done') {
-        <div class="alert alert-success" role="status">{{ message() }}</div>
-      }
-      @case ('failed') {
-        <div class="alert" role="alert">{{ message() }}</div>
-      }
+
+    @if (emailUnavailable()) {
+      <p class="alert" role="alert">We could not deliver the code. Contact an administrator to verify your email.</p>
     }
-    <div class="auth-links">
-      <a routerLink="/">Continue to ClothingHub</a>
-    </div>
+
+    @if (message()) {
+      <div class="alert" [class.alert-success]="state() === 'done'" [attr.role]="state() === 'done' ? 'status' : 'alert'">
+        {{ message() }}
+      </div>
+    }
+
+    @if (state() !== 'done') {
+      <form (submit)="$event.preventDefault(); verify()" novalidate>
+        <div class="field">
+          <label for="verification-code">Six-digit code</label>
+          <div class="input-wrap">
+            <input id="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+              maxlength="6" [formControl]="code" aria-describedby="verification-code-hint" />
+          </div>
+          <small id="verification-code-hint" class="hint">The code is valid for 1 hour.</small>
+          @if (code.touched && code.invalid) {
+            <p class="field-error">Enter all six digits.</p>
+          }
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" [disabled]="state() === 'working'">
+          {{ state() === 'working' ? 'Verifying…' : 'Verify email' }}
+        </button>
+      </form>
+      <div class="auth-links">
+        <button type="button" class="link-button" [disabled]="!email() || state() === 'working'" (click)="resend()">
+          Send a new code
+        </button>
+      </div>
+    } @else {
+      <div class="auth-links"><a routerLink="/login">Continue to sign in</a></div>
+    }
   </section>
 </div>

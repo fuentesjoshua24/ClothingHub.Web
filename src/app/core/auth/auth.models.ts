@@ -36,6 +36,7 @@ export interface ApiUser {
   status: AccountStatus;
   suspendedUntil: string | null;
   emailVerified: boolean;
+  invitationPending?: boolean;
   createdAt: string;
 }
 
@@ -71,7 +72,26 @@ export interface ResetPasswordRequest {
 
 export interface VerifyEmailRequest {
   email: string;
-  token: string;
+  code: string;
+}
+
+export interface VerifyPasswordResetCodeRequest {
+  email: string;
+  code: string;
+}
+
+export interface AcceptInvitationRequest {
+  email: string;
+  code: string;
+  newPassword: string;
+  acceptTerms: boolean;
+}
+
+export interface InviteStaffRequest {
+  email: string;
+  firstName: string;
+  lastName: string;
+  roles: readonly string[];
 }
 
 export interface ChangePasswordRequest {
@@ -93,6 +113,11 @@ export interface AuthSettings {
 
 export interface ResetLinkResponse {
   link: string;
+  expiresAt: string;
+}
+
+export interface PasswordResetGrantResponse {
+  token: string;
   expiresAt: string;
 }
 

@@ -7,16 +7,19 @@ import { environment } from '../../../environments/environment';
 import { API_UNREACHABLE_MESSAGE } from '../http/api-error';
 import {
   ApiUser,
+  AcceptInvitationRequest,
   AuthResponse,
   AuthSettings,
   ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
   MessageResponse,
+  PasswordResetGrantResponse,
   RegisterRequest,
   ResetPasswordRequest,
   UpdateProfileRequest,
   VerifyEmailRequest,
+  VerifyPasswordResetCodeRequest,
 } from './auth.models';
 
 export const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
@@ -84,16 +87,16 @@ export class AuthService {
       lastName: request.lastName.trim(),
       phoneNumber: request.phoneNumber?.trim() || undefined,
     };
-    return this.http.post<AuthResponse>(`${this.baseUrl}/auth/register`, body);
+    return this.http.post<MessageResponse>(`${this.baseUrl}/auth/register`, body);
   }
 
-  verifyEmail(email: string, token: string) {
-    const body: VerifyEmailRequest = { email: email.trim(), token };
+  verifyEmail(email: string, code: string) {
+    const body: VerifyEmailRequest = { email: email.trim(), code };
     return this.http.post<MessageResponse>(`${this.baseUrl}/auth/verify-email`, body);
   }
 
-  resendVerification() {
-    return this.http.post<MessageResponse>(`${this.baseUrl}/auth/resend-verification`, {});
+  resendVerification(email: string) {
+    return this.http.post<MessageResponse>(`${this.baseUrl}/auth/resend-verification`, { email: email.trim() });
   }
 
   getSettings() {
@@ -113,6 +116,18 @@ export class AuthService {
   forgotPassword(email: string) {
     const body: ForgotPasswordRequest = { email: email.trim() };
     return this.http.post<MessageResponse>(`${this.baseUrl}/auth/forgot-password`, body);
+  }
+
+  verifyPasswordResetCode(email: string, code: string) {
+    const body: VerifyPasswordResetCodeRequest = { email: email.trim(), code };
+    return this.http.post<PasswordResetGrantResponse>(`${this.baseUrl}/auth/verify-password-reset-code`, body);
+  }
+
+  acceptInvitation(request: AcceptInvitationRequest) {
+    return this.http.post<MessageResponse>(`${this.baseUrl}/auth/accept-invitation`, {
+      ...request,
+      email: request.email.trim(),
+    });
   }
 
   resetPassword(email: string, token: string, newPassword: string) {

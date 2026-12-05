@@ -29,8 +29,9 @@ and SQL Server. Every step below was written against the code; none has been run
    `dotnet ef migrations script` output fails in sqlcmd with error 1934.
    Back up the database first (section 6).
 
-The script creates permissions, staff roles and catalogue starter data (categories, colours, size groups). It contains
-no accounts, products, orders or secrets.
+The script seeds built-in roles and permissions plus non-secret catalogue setup (categories, colours, attributes,
+size groups and the main warehouse). It contains no accounts, products, stock or secrets. Catalogue rows are inserted
+only when their tables are empty and are never overwritten.
 
 ## 3. API
 
@@ -50,7 +51,7 @@ Upload `publish/` and set these as **environment variables on the host** (never 
 | `Cors__Origins__0` | The same web address |
 | `RateLimiting__ProxySecret` | Random string, same value as the Worker's `PROXY_SECRET` |
 | `Storage__LocalPath` | Writable folder outside the web root for uploaded images |
-| `Bootstrap__SuperAdminEmail` / `Bootstrap__SuperAdminPassword` | Only for the first start; **remove both** once the owner has signed in |
+| `Bootstrap__SuperAdminEmail` / `Bootstrap__SuperAdminPassword` | Only for the first API start; **remove both** after the account is created |
 | `Email__*` | SMTP settings (PRD Q5: Gmail for now, below). Leave `Auth__RequireEmailVerification` false until email works |
 
 **Email through Gmail (production only).** Set these five on the host; leave `Email__FromName` at its default
@@ -65,10 +66,23 @@ Upload `publish/` and set these as **environment variables on the host** (never 
 | `Email__Password` | A 16-character Google **app password** (Google Account → Security → 2-Step Verification → App passwords), never the account password |
 | `Email__FromAddress` | `clothinghub.notifications@gmail.com` (same account; Gmail rewrites any other sender) |
 
+Registration verification, password recovery and staff invitations use six-digit codes that expire after one hour.
+Password recovery also exchanges a verified code for a one-time reset grant, valid for one hour. Code hashes use the
+existing `Jwt__Secret`; no additional secret is needed. A super administrator with `USER_ASSIGN_ROLE` can invite staff
+from Admin → Users; the invitee sets their own password and accepts the terms. The invitation email links to the web
+app's `/accept-invitation` page, so `App__FrontendUrl` must be correct.
+
+The migration script deliberately does **not** create a SuperAdministrator or contain a password. After applying it,
+set `Bootstrap__SuperAdminEmail` and `Bootstrap__SuperAdminPassword` as host environment variables, then start the API.
+`DbSeeder` creates (or promotes) the first SuperAdministrator at startup; it does not require an existing user to be
+signed in. Once you confirm that account can sign in, remove the two bootstrap variables. Removing them does not
+delete the account. In Development, use user secrets rather than committing bootstrap credentials.
+
 Gmail sends at most about 500 messages a day from one account; move to a transactional provider before that becomes
 a limit. To check it after a restart: `GET /api/auth/settings` shows `"emailDeliveryEnabled": true`; then use “Forgot
 password” for an account whose inbox you can read. If nothing arrives, the API log shows “Password reset email delivery
-failed.” with the SMTP error underneath (wrong app password, blocked port). Only then set `Auth__RequireEmailVerification=true`.
+failed.” with the SMTP error underneath (wrong app password, blocked port). Only then set
+`Auth__RequireEmailVerification=true`; when enabled it blocks unverified customers at sign-in and on existing sessions.
 
 Check `https://<api>/health` returns `{"status":"healthy"}`.
 

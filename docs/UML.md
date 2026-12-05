@@ -4,8 +4,9 @@
 > table, column, relationship, status or flow changes** (see CLAUDE.md). Diagrams are Mermaid: they render on GitHub and
 > in VS Code (Markdown preview with Mermaid support).
 >
-> Last updated: 2026-12-04 (payment options at checkout) — schema = 10 migrations (InitialCreate … Engagement), 48 tables +
-> `__EFMigrationsHistory`. Deploy script: `ClothingHub.API/deploy/clothinghub-migrations.sql` (regenerated with the schema).
+> Last updated: 2026-12-05 (OTP authentication, staff invitations and operational deployment seeds) — schema = 12 migrations
+> (InitialCreate … AuthOtpStaffInvitations), 48 tables + `__EFMigrationsHistory`. Deploy script includes the EF
+> migrations and idempotent non-secret operational seed data.
 
 Contents: [1 System](#1-system) · [2 Database](#2-database-er-diagram) · [3 States](#3-state-diagrams) ·
 [4 Flows](#4-flows-sequence-diagrams) · [5 Flow → tables](#5-flow--tables-matrix)
@@ -60,6 +61,14 @@ erDiagram
     string Status "Active|Suspended|Banned|Deactivated"
     int SessionVersion "bumped to revoke tokens"
     datetime EmailVerifiedAt
+    string EmailVerificationTokenHash "HMAC of six-digit OTP"
+    datetime EmailVerificationExpiresAt "one hour"
+    int EmailVerificationAttempts
+    string PasswordResetTokenHash "OTP or one-time grant hash"
+    datetime PasswordResetExpiresAt "one hour"
+    int PasswordResetAttempts
+    bool PasswordSetupRequired "invitation pending"
+    datetime TermsAcceptedAt "nullable while invitation pending"
     bool MarketingOptIn
   }
   roles {
@@ -443,22 +452,45 @@ sequenceDiagram
   participant M as SMTP
   C->>W: Register (email, names, password, terms)
   W->>A: POST /api/auth/register
-  A->>D: W users, role_mapping (Customer) · Save
-  A-->>W: 201 + HttpOnly cookie clothinghub_auth
-  A->>M: "Confirm your email" (token in URL fragment, hash stored)
-  C->>W: Opens /verify-email link (email + token in URL fragment)
-  W->>A: POST /api/auth/verify-email
-  A->>D: W users.EmailVerifiedAt
+  A->>D: W users, role_mapping (Customer), HMAC(code) · Save
+  A-->>W: 201 + verification message (no session)
+  A->>M: Six-digit email code (valid 1 hour)
+  C->>W: Enters code at /verify-email
+  W->>A: POST /api/auth/verify-email (email, code)
+  A->>D: W users.EmailVerifiedAt; clear code and attempts
   C->>W: Sign in
   W->>A: POST /api/auth/login (rate limited, lockout)
   A->>D: R users · W users (FailedLoginCount / LockoutEndsAt)
+  Note over A: If Auth:RequireEmailVerification is true, unverified sign-in and sessions are refused
   C->>W: Forgot password
   W->>A: POST /api/auth/forgot-password
-  A->>D: W users.PasswordResetTokenHash
-  A->>M: "Reset your password"
-  C->>W: Opens /reset-password link → new password
+  A->>D: W users.PasswordResetTokenHash = HMAC(code)
+  A->>M: Six-digit reset code (valid 1 hour)
+  C->>W: Enters code, then chooses a new password
+  W->>A: POST /api/auth/verify-password-reset-code
+  A->>D: Exchange OTP hash for one-time grant hash (valid 1 hour)
   W->>A: POST /api/auth/reset-password
-  A->>D: W users.PasswordHash, SessionVersion+1 (all sessions end)
+  A->>D: Consume grant; W users.PasswordHash, SessionVersion+1 (all sessions end)
+```
+
+### 4.1.1 SuperAdministrator staff invitation
+
+```mermaid
+sequenceDiagram
+  actor S as SuperAdministrator (USER_ASSIGN_ROLE)
+  actor I as Invitee
+  participant W as Web
+  participant A as API AuthService
+  participant D as DB
+  participant M as SMTP
+  S->>W: Enter email, name and staff roles
+  W->>A: POST /api/admin/users/invitations
+  A->>D: W users (PasswordSetupRequired), role_mapping, audit_log · Save
+  A->>M: Six-digit invitation code (valid 1 hour)
+  I->>W: Open /accept-invitation and enter code, password and terms acceptance
+  W->>A: POST /api/auth/accept-invitation
+  A->>D: Verify code; W PasswordHash, EmailVerifiedAt, TermsAcceptedAt; clear pending state
+  I->>W: Sign in with newly chosen password
 ```
 
 ### 4.2 Bag and checkout (cash on delivery)
@@ -595,7 +627,32 @@ sequenceDiagram
 | Customers (staff) | W `users`, `customer_notes`, `audit_log` |
 | Coupons | W `coupons`, `audit_log` |
 | Shipping rates | W `shipping_rates`, `audit_log` |
-| Startup (`DbSeeder`) | Development: applies migrations. All environments: super administrator from `Bootstrap:*` (`users`, `role_mapping`) |
+| Deploy SQL (`clothinghub-migrations.sql`) | Applies pending migrations, seeds roles/permissions and non-secret catalogue defaults if each table is empty; never creates users, products or stock |
+| Startup (`DbSeeder`) | Development: applies migrations. All environments: creates/promotes the first SuperAdministrator from `Bootstrap:*` (`users`, `role_mapping`, `audit_log`) and keeps a fallback catalogue seeder; no existing login is required |
+
+### 4.9 Deployment and first-administrator setup
+
+```mermaid
+sequenceDiagram
+  actor O as Owner
+  participant D as Deployment SQL
+  participant DB as SQL Server
+  participant A as API / DbSeeder
+  O->>D: Run clothinghub-migrations.sql
+  D->>DB: Apply pending migrations
+  D->>DB: Seed roles, permissions and non-secret catalogue defaults
+  Note over D,DB: No user or password is included
+  O->>A: Configure Bootstrap email/password secret and start API
+  A->>DB: Check for an existing SuperAdministrator
+  alt None exists and bootstrap email is configured
+    A->>DB: Create verified account, hash password, assign Customer + SuperAdministrator
+  else Matching account exists, no admin exists
+    A->>DB: Promote configured account and record audit entry
+  else SuperAdministrator already exists
+    A->>DB: Leave accounts unchanged; ignore bootstrap settings
+  end
+  O->>A: Remove Bootstrap secrets after confirming first sign-in
+```
 
 ---
 
@@ -605,7 +662,8 @@ W = written, R = read only.
 
 | Flow | users | carts / cart_items | products / variants | inventory_* | orders / items / address / history | payments | shipments | coupons / usages | return_* / refunds | reviews / votes | notifications | audit_log | content tables | newsletter |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Register / sign in / reset | W | | | | | | | | | | | | | |
+| Register / sign in / OTP password reset | W | | | | | | | | | | | | | |
+| SuperAdministrator staff invitation | W | | | | | | | | | | | W | | |
 | Bag | | W | R | R | | | | R | | | | | | |
 | Place order | R | W | R | W | W | W | | W | | | | | | |
 | Status change / ship | | | | | W | W | W | | | | W | W | | |

@@ -31,7 +31,7 @@ describe('Login component', () => {
     fixture.detectChanges();
   };
 
-  const create = (query: Record<string, string> = {}) => {
+  const create = (query: Record<string, string> = {}, routePath = 'login') => {
     localStorage.clear();
     history.replaceState(null, '', '/login');
     TestBed.configureTestingModule({
@@ -39,7 +39,10 @@ describe('Login component', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([{ path: '**', component: Blank }]),
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(query), routeConfig: { path: routePath } } },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -159,7 +162,7 @@ describe('Login component', () => {
 
   it('registers with names, mobile number, marketing choice and accepted terms', async () => {
     create();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     fillRegistration();
     el.querySelector<HTMLInputElement>('#register-marketing')!.click();
     fixture.detectChanges();
@@ -175,10 +178,14 @@ describe('Login component', () => {
       marketingOptIn: true,
       acceptTerms: true,
     });
-    request.flush({ expiresAt: '2026-01-01T00:15:00Z', user: customer });
+    request.flush({ message: 'Account created. Enter the code.' });
     await fixture.whenStable();
 
-    expect(navigate).toHaveBeenCalledWith('/account', { replaceUrl: true });
+    expect(navigate).toHaveBeenCalledWith(['/verify-email'], {
+      queryParams: { email: 'new@example.test' },
+      replaceUrl: true,
+    });
+    expect(TestBed.inject(AuthService).currentUser()).toBeNull();
   });
 
   it('never pre-ticks marketing consent and sends no phone when it is left empty', async () => {
@@ -191,7 +198,7 @@ describe('Login component', () => {
     const request = http.expectOne(`${API}/auth/register`);
     expect(request.request.body.marketingOptIn).toBe(false);
     expect(request.request.body.phoneNumber).toBeUndefined();
-    request.flush({ expiresAt: '2026-01-01T00:15:00Z', user: customer });
+    request.flush({ message: 'Account created. Enter the code.' });
     await fixture.whenStable();
   });
 
@@ -227,11 +234,60 @@ describe('Login component', () => {
     fixture.detectChanges();
 
     el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
-    http.expectOne(`${API}/auth/forgot-password`).flush({ message: 'If that email exists, a reset link has been sent.' });
+    http.expectOne(`${API}/auth/forgot-password`).flush({ message: 'If that email exists, a reset code has been sent.' });
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(el.querySelector('[role="status"]')?.textContent).toContain('If that email exists');
+    expect(el.querySelector('h1')?.textContent).toContain('Verify reset code');
+  });
+
+  it('verifies a recovery code before showing the password form', async () => {
+    create();
+    clickLink('Forgot password?');
+    type('#forgot-email', 'customer@example.test');
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne(`${API}/auth/forgot-password`).flush({ message: 'If that email exists, a reset code has been sent.' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    type('#reset-code', '123456');
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    const verify = http.expectOne(`${API}/auth/verify-password-reset-code`);
+    expect(verify.request.body).toEqual({ email: 'customer@example.test', code: '123456' });
+    verify.flush({ token: 'grant', expiresAt: '2026-01-01T01:00:00Z' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el.querySelector('h1')?.textContent).toContain('Set a new password');
+    http.verify();
+  });
+
+  it('accepts a staff invitation after the invitee verifies their email and accepts the terms', async () => {
+    create({ email: 'staff@example.test' }, 'accept-invitation');
+    expect(el.querySelector('h1')?.textContent).toContain('Accept your invitation');
+
+    type('#invite-code', '123456');
+    type('#invite-password', 'StaffPassword456');
+    type('#invite-confirm-password', 'StaffPassword456');
+    el.querySelector<HTMLInputElement>('#invite-terms')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+
+    const request = http.expectOne(`${API}/auth/accept-invitation`);
+    expect(request.request.body).toEqual({
+      email: 'staff@example.test',
+      code: '123456',
+      newPassword: 'StaffPassword456',
+      acceptTerms: true,
+    });
+    request.flush({ message: 'Invitation accepted. You can now sign in.' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el.querySelector('h1')?.textContent).toContain('Sign in');
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('Invitation accepted');
+    http.verify();
   });
 });
 

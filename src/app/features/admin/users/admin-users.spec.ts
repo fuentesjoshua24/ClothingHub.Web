@@ -167,6 +167,56 @@ describe('AdminUsers', () => {
     expect(rows()[2].textContent).toContain('Administrator');
   });
 
+  it('lets a super administrator invite staff with selected roles', async () => {
+    setup(superAdministrator);
+    await flushList([superAdministrator, customer]);
+
+    for (const [selector, value] of [
+      ['#invite-first-name', 'Staff'],
+      ['#invite-last-name', 'Member'],
+      ['#invite-email', 'staff@example.test'],
+    ]) {
+      const input = el.querySelector<HTMLInputElement>(selector)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    const roleBox = [...el.querySelectorAll<HTMLInputElement>('.invitation-panel input[type="checkbox"]')]
+      .find((input) => input.parentElement?.textContent?.includes('Administrator'))!;
+    roleBox.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLFormElement>('.invite-form')!.dispatchEvent(new Event('submit'));
+
+    const invite = http.expectOne(`${API}/admin/users/invitations`);
+    expect(invite.request.method).toBe('POST');
+    expect(invite.request.body).toEqual({
+      email: 'staff@example.test',
+      firstName: 'Staff',
+      lastName: 'Member',
+      roles: ['Administrator'],
+    });
+    invite.flush({ message: 'Staff invitation created.' });
+    await fixture.whenStable();
+    http.expectOne(listUrl('page=1&pageSize=20'))
+      .flush({ items: [superAdministrator, customer], page: 1, pageSize: 20, totalCount: 2 });
+    await settle();
+    expect(el.querySelector('.invitation-panel [role="status"]')?.textContent).toContain('Staff invitation created.');
+  });
+
+  it('resends an invitation for a pending staff account', async () => {
+    setup(superAdministrator);
+    const pending = { ...otherAdmin, invitationPending: true, emailVerified: false };
+    await flushList([superAdministrator, pending]);
+    expect(rows()[1].textContent).toContain('Invitation pending');
+    await manage(1);
+
+    button(el, 'Resend invitation code')!.click();
+    const request = http.expectOne(`${API}/admin/users/${pending.id}/invitation`);
+    expect(request.request.method).toBe('POST');
+    request.flush({ message: 'A new invitation code has been sent.' });
+    await settle();
+    expect(el.querySelector('#user-manage [role="status"]')?.textContent).toContain('new invitation code');
+  });
+
   it('shows the list but no account actions to staff who can only view users', async () => {
     setup({ ...administrator, id: 'viewer-1', permissions: [Permissions.UserView] });
     await flushList([administrator, customer]);

@@ -106,7 +106,9 @@ export class Account implements OnInit {
     this.verificationError.set('');
     this.isResending.set(true);
     try {
-      this.verificationMessage.set((await firstValueFrom(this.auth.resendVerification())).message);
+      const email = this.user()?.email;
+      if (!email) return;
+      this.verificationMessage.set((await firstValueFrom(this.auth.resendVerification(email))).message);
     } catch (error: unknown) {
       this.verificationError.set(apiErrorMessage(error, 'Unable to send a verification email.'));
     } finally {

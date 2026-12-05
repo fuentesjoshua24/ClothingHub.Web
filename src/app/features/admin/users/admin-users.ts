@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AdminAccessService } from '../../../core/admin/admin-access.service';
 import { AdminUsersService } from '../../../core/admin/admin-users.service';
@@ -87,6 +87,15 @@ export class AdminUsers implements OnInit {
   readonly statusControl = new FormControl<AccountStatus>('Active', { nonNullable: true });
   readonly suspendUntilControl = new FormControl(defaultSuspensionDate(), { nonNullable: true });
   readonly roleSelection = signal<readonly string[]>([]);
+  readonly invitationRoles = signal<readonly string[]>([]);
+  readonly invitationBusy = signal(false);
+  readonly invitationError = signal('');
+  readonly invitationMessage = signal('');
+  readonly invitationForm = new FormGroup({
+    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email, Validators.maxLength(254)] }),
+    firstName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(50), Validators.pattern(/\S/)] }),
+    lastName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(50), Validators.pattern(/\S/)] }),
+  });
 
   ngOnInit(): void {
     void this.load(1);
@@ -153,6 +162,55 @@ export class AdminUsers implements OnInit {
 
   toggleRole(role: string, checked: boolean): void {
     this.roleSelection.update((roles) => (checked ? [...new Set([...roles, role])] : roles.filter((r) => r !== role)));
+  }
+
+  onInvitationRoleChange(role: string, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.invitationRoles.update((roles) =>
+      checked ? [...new Set([...roles, role])] : roles.filter((selected) => selected !== role),
+    );
+  }
+
+  async inviteStaff(): Promise<void> {
+    this.invitationError.set('');
+    this.invitationMessage.set('');
+    if (this.invitationForm.invalid || this.invitationRoles().length === 0) {
+      this.invitationForm.markAllAsTouched();
+      if (this.invitationRoles().length === 0) this.invitationError.set('Select at least one staff role.');
+      return;
+    }
+
+    this.invitationBusy.set(true);
+    try {
+      const { email, firstName, lastName } = this.invitationForm.getRawValue();
+      const response = await firstValueFrom(
+        this.admin.inviteStaff({ email, firstName, lastName, roles: this.invitationRoles() }),
+      );
+      this.invitationForm.reset();
+      this.invitationRoles.set([]);
+      this.invitationMessage.set(response.message);
+      await this.load(1);
+    } catch (error: unknown) {
+      this.invitationError.set(apiErrorMessage(error, 'Unable to send the staff invitation.', {
+        403: 'Only a super administrator can invite staff accounts.',
+      }));
+    } finally {
+      this.invitationBusy.set(false);
+    }
+  }
+
+  async resendInvitation(user: ApiUser): Promise<void> {
+    this.busy.set(true);
+    this.actionError.set('');
+    this.actionMessage.set('');
+    try {
+      const response = await firstValueFrom(this.admin.resendInvitation(user.id));
+      this.actionMessage.set(response.message);
+    } catch (error: unknown) {
+      this.actionError.set(apiErrorMessage(error, 'Unable to resend the invitation.'));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   applyStatus(user: ApiUser): Promise<void> {

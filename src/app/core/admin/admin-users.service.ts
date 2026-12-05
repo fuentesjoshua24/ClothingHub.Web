@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { AccountStatus, ApiUser, PagedResult, ResetLinkResponse } from '../auth/auth.models';
+import { AccountStatus, ApiUser, InviteStaffRequest, MessageResponse, PagedResult, ResetLinkResponse } from '../auth/auth.models';
 
 /**
  * Administrator endpoints. The API rejects them with 403 for players, rejects role changes for
@@ -34,6 +34,14 @@ export class AdminUsersService {
 
   issueResetLink(userId: string) {
     return this.http.post<ResetLinkResponse>(`${this.url(userId)}/password-reset-link`, {});
+  }
+
+  inviteStaff(request: InviteStaffRequest) {
+    return this.http.post<MessageResponse>(`${this.baseUrl}/invitations`, request);
+  }
+
+  resendInvitation(userId: string) {
+    return this.http.post<MessageResponse>(`${this.url(userId)}/invitation`, {});
   }
 
   private url(userId: string): string {

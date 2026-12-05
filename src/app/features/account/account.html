@@ -43,7 +43,7 @@
           }
           @if (emailDeliveryEnabled()) {
             <button class="btn btn-secondary" type="button" [disabled]="isResending()" (click)="resendVerification()">
-              {{ isResending() ? 'Sending…' : 'Send verification email' }}
+              {{ isResending() ? 'Sending…' : 'Send verification code' }}
             </button>
           } @else {
             <p class="hint">Email delivery is not set up yet. Our team can verify your email address for you.</p>

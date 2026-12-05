@@ -25,12 +25,17 @@ was ported from LoginTemplate (IConnect / BattleGrounds) and adapted for a store
    in controllers or components. **The API computes every price, discount, shipping fee and stock check**; the
    web app only displays them.
 6. New feature = new tests in both repositories.
-7. **Any change to the database or a flow ships with both of these, in the same change:**
+7. **Any change to the database, operational seed data, or an application flow (including auth/invitation flows without a schema change) ships with both of these, in the same change:**
    - `docs/UML.md` updated (ER, state and sequence diagrams, flow → tables matrix, "last updated" line), copied to both
      repositories, and every Mermaid block still parses.
    - The deploy script regenerated with `ClothingHub.API/deploy/generate-migration-script.ps1` (never
-     `dotnet ef migrations script` alone: it lacks the SET options) and tested with `sqlcmd -b`: twice on an empty
-     database and once on the local `clothinghub_db`, no errors. The owner runs this script on production by hand.
+     `dotnet ef migrations script` alone: it lacks the SET options). Keep `deploy/operational-seed.sql` aligned with
+     `Data/CatalogStarterData.cs`; test with `sqlcmd -b` on local `clothinghub_test` only: apply once to a fresh test
+     database, then rerun against that populated database to verify idempotency. Never use `clothinghub_db` for these
+     checks. The owner runs this script on production by hand.
+   The deploy script includes migration-seeded roles/permissions and non-secret operational starter data, but never
+   creates users or embeds passwords. The first SuperAdministrator is created at API startup from `Bootstrap:*`
+   secrets; remove those settings after the first account is provisioned.
    Raw SQL in a migration that touches columns added in the same migration goes through `EXEC(N'...')`.
 
 ## 2. Stack

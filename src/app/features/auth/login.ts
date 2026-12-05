@@ -14,7 +14,7 @@ import {
   PASSWORD_MAX_LENGTH,
 } from '../../shared/validators/password.validators';
 
-export type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
+export type AuthMode = 'login' | 'register' | 'forgot' | 'reset-code' | 'reset' | 'invitation';
 
 const emailValidators = [Validators.required, Validators.email, Validators.maxLength(EMAIL_MAX_LENGTH)];
 const nameValidators = [Validators.required, Validators.maxLength(NAME_MAX_LENGTH), Validators.pattern(/\S/)];
@@ -84,12 +84,28 @@ export class Login {
     email: new FormControl('', { nonNullable: true, validators: emailValidators }),
   });
 
+  readonly resetCodeForm = new FormGroup({
+    email: new FormControl('', { nonNullable: true, validators: emailValidators }),
+    code: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^\d{6}$/)] }),
+  });
+
   readonly resetForm = new FormGroup(
     {
       email: new FormControl('', { nonNullable: true, validators: emailValidators }),
       token: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
       newPassword: new FormControl('', { nonNullable: true, validators: newPasswordValidators }),
       confirmPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    },
+    { validators: matchFields('newPassword', 'confirmPassword') },
+  );
+
+  readonly invitationForm = new FormGroup(
+    {
+      email: new FormControl('', { nonNullable: true, validators: emailValidators }),
+      code: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^\d{6}$/)] }),
+      newPassword: new FormControl('', { nonNullable: true, validators: newPasswordValidators }),
+      confirmPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+      acceptTerms: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
     },
     { validators: matchFields('newPassword', 'confirmPassword') },
   );
@@ -107,6 +123,10 @@ export class Login {
       this.successMessage.set('Your password has been updated. Sign in with your new password.');
     }
     if (query.get('mode') === 'register') this.mode.set('register');
+    if (this.route.snapshot.routeConfig?.path === 'accept-invitation') {
+      this.invitationForm.controls.email.setValue(query.get('email') ?? '');
+      this.mode.set('invitation');
+    }
 
     const resetDetails = parseResetPasswordFragment(globalThis.location?.hash ?? '');
     if (resetDetails) {
@@ -148,26 +168,49 @@ export class Login {
       const response = await firstValueFrom(
         this.auth.register({ firstName, lastName, email, phoneNumber, password, marketingOptIn, acceptTerms }),
       );
-      this.auth.setAuthenticatedSession(response.user);
-      await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'), '/account'), {
-        replaceUrl: true,
-      });
+      this.successMessage.set(response.message);
+      const queryParams = response.message.includes('verification email could not be sent')
+        ? { email, emailUnavailable: 'true' }
+        : { email };
+      await this.router.navigate(['/verify-email'], { queryParams, replaceUrl: true });
     });
   }
 
   submitForgotPassword(): Promise<void> {
     return this.submit(this.forgotForm, 'Unable to submit the password reset request.', async () => {
       const response = await firstValueFrom(this.auth.forgotPassword(this.forgotForm.getRawValue().email));
+      this.resetCodeForm.controls.email.setValue(this.forgotForm.getRawValue().email.trim());
+      this.mode.set('reset-code');
       this.successMessage.set(response.message);
     });
   }
 
+  submitResetCode(): Promise<void> {
+    return this.submit(this.resetCodeForm, 'Unable to verify that code. Request a new one and try again.', async () => {
+      const { email, code } = this.resetCodeForm.getRawValue();
+      const grant = await firstValueFrom(this.auth.verifyPasswordResetCode(email, code));
+      this.resetForm.patchValue({ email, token: grant.token });
+      this.mode.set('reset');
+      this.successMessage.set('Code verified. Choose a new password.');
+    });
+  }
+
   submitResetPassword(): Promise<void> {
-    return this.submit(this.resetForm, 'Unable to reset your password. Request a new reset link and try again.', async () => {
+    return this.submit(this.resetForm, 'Unable to reset your password. Request a new reset code and try again.', async () => {
       const { email, token, newPassword } = this.resetForm.getRawValue();
       const response = await firstValueFrom(this.auth.resetPassword(email, token, newPassword));
       this.resetForm.reset();
       this.setMode('login');
+      this.successMessage.set(response.message);
+    });
+  }
+
+  submitInvitation(): Promise<void> {
+    return this.submit(this.invitationForm, 'Unable to accept this invitation. Check the code and try again.', async () => {
+      const { email, code, newPassword, acceptTerms } = this.invitationForm.getRawValue();
+      const response = await firstValueFrom(this.auth.acceptInvitation({ email, code, newPassword, acceptTerms }));
+      this.invitationForm.reset();
+      this.mode.set('login');
       this.successMessage.set(response.message);
     });
   }

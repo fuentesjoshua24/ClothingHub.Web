@@ -263,11 +263,15 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/login').then((m) => m.Login),
       },
       {
-        // Target of the emailed verification link (/verify-email#email=...&token=...). No guard: the link may
-        // be opened in a browser that is not signed in.
+        // Registration email verification uses an OTP; the address is a non-secret query parameter.
         path: 'verify-email',
         title: 'Verify email · ClothingHub',
         loadComponent: () => import('./features/auth/verify-email').then((m) => m.VerifyEmail),
+      },
+      {
+        path: 'accept-invitation',
+        title: 'Accept staff invitation · ClothingHub',
+        loadComponent: () => import('./features/auth/login').then((m) => m.Login),
       },
       {
         path: 'terms',

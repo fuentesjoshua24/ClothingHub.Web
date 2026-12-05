@@ -163,7 +163,7 @@
         <div class="auth-heading">
           <p class="eyebrow">Account recovery</p>
           <h1 id="auth-title">Forgot password</h1>
-          <p>Enter your email to receive a reset link.</p>
+          <p>Enter your email to receive a six-digit reset code, valid for 1 hour.</p>
         </div>
         <form [formGroup]="forgotForm" (ngSubmit)="submitForgotPassword()" novalidate>
           <div class="field">
@@ -179,11 +179,37 @@
           </div>
 
           <button class="btn btn-primary btn-block" type="submit" [disabled]="isSubmitting()">
-            {{ isSubmitting() ? 'Sending…' : 'Send reset link' }}
+            {{ isSubmitting() ? 'Sending…' : 'Send reset code' }}
           </button>
         </form>
         <div class="auth-links">
           <button type="button" class="link-button" (click)="setMode('login')">Back to sign in</button>
+        </div>
+      }
+
+      @case ('reset-code') {
+        <div class="auth-heading">
+          <p class="eyebrow">Account recovery</p>
+          <h1 id="auth-title">Verify reset code</h1>
+          <p>Enter the six-digit code sent to {{ resetCodeForm.controls.email.value }}. It expires in 1 hour.</p>
+        </div>
+        <form [formGroup]="resetCodeForm" (ngSubmit)="submitResetCode()" novalidate>
+          <div class="field">
+            <label for="reset-code">Six-digit code</label>
+            <div class="input-wrap">
+              <input id="reset-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                maxlength="6" formControlName="code" />
+            </div>
+            @if (resetCodeForm.controls.code.touched && resetCodeForm.controls.code.invalid) {
+              <p class="field-error">Enter all six digits.</p>
+            }
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Verifying…' : 'Verify code' }}
+          </button>
+        </form>
+        <div class="auth-links">
+          <button type="button" class="link-button" (click)="setMode('forgot')">Request another code</button>
         </div>
       }
 
@@ -222,6 +248,66 @@
         <div class="auth-links">
           <button type="button" class="link-button" (click)="setMode('login')">Back to sign in</button>
         </div>
+      }
+
+      @case ('invitation') {
+        <div class="auth-heading">
+          <p class="eyebrow">Staff invitation</p>
+          <h1 id="auth-title">Accept your invitation</h1>
+          <p>Verify your email and set a password to activate your staff account.</p>
+        </div>
+        <form [formGroup]="invitationForm" (ngSubmit)="submitInvitation()" novalidate>
+          <div class="field">
+            <label for="invite-email">Email</label>
+            <div class="input-wrap">
+              <input id="invite-email" type="email" formControlName="email" autocomplete="email"
+                inputmode="email" autocapitalize="none" spellcheck="false" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="invite-code">Six-digit code</label>
+            <div class="input-wrap">
+              <input id="invite-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                maxlength="6" formControlName="code" />
+            </div>
+            @if (invitationForm.controls.code.touched && invitationForm.controls.code.invalid) {
+              <p class="field-error">Enter all six digits.</p>
+            }
+          </div>
+          <div class="field">
+            <label for="invite-password">Create password</label>
+            <div class="input-wrap">
+              <input id="invite-password" [type]="showPassword() ? 'text' : 'password'"
+                formControlName="newPassword" autocomplete="new-password" placeholder="At least 8 characters" />
+              <ng-container [ngTemplateOutlet]="passwordToggle" />
+            </div>
+            @if (newPasswordError(invitationForm.controls.newPassword); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+          <div class="field">
+            <label for="invite-confirm-password">Confirm password</label>
+            <div class="input-wrap">
+              <input id="invite-confirm-password" [type]="showPassword() ? 'text' : 'password'"
+                formControlName="confirmPassword" autocomplete="new-password" />
+            </div>
+            @if (invitationForm.controls.confirmPassword.touched && invitationForm.hasError('passwordMismatch')) {
+              <p class="field-error">Passwords do not match.</p>
+            }
+          </div>
+          <div class="field">
+            <label class="checkbox-field" for="invite-terms">
+              <input id="invite-terms" type="checkbox" formControlName="acceptTerms" />
+              <span>I accept the <a routerLink="/terms" target="_blank">Terms of Service and Privacy Policy</a>.</span>
+            </label>
+            @if (invitationForm.controls.acceptTerms.touched && invitationForm.controls.acceptTerms.invalid) {
+              <p class="field-error">You must accept the terms to activate your account.</p>
+            }
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Accepting…' : 'Accept invitation' }}
+          </button>
+        </form>
       }
     }
   </section>

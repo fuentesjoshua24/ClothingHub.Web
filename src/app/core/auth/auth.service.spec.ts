@@ -108,17 +108,19 @@ describe('AuthService', () => {
       marketingOptIn: false,
       acceptTerms: true,
     });
-    request.flush({ expiresAt: '2026-01-01T00:00:00Z', user: administrator });
+    request.flush({ message: 'Account created.' });
   });
 
   it('uses the verification, settings and profile endpoints', () => {
-    service.verifyEmail(' a@b.test ', 'tok').subscribe();
+    service.verifyEmail(' a@b.test ', '123456').subscribe();
     const verify = http.expectOne('http://localhost:5000/api/auth/verify-email');
-    expect(verify.request.body).toEqual({ email: 'a@b.test', token: 'tok' });
+    expect(verify.request.body).toEqual({ email: 'a@b.test', code: '123456' });
     verify.flush({ message: 'ok' });
 
-    service.resendVerification().subscribe();
-    http.expectOne('http://localhost:5000/api/auth/resend-verification').flush({ message: 'sent' });
+    service.resendVerification(' a@b.test ').subscribe();
+    const resend = http.expectOne('http://localhost:5000/api/auth/resend-verification');
+    expect(resend.request.body).toEqual({ email: 'a@b.test' });
+    resend.flush({ message: 'sent' });
 
     service.getSettings().subscribe();
     const settings = http.expectOne('http://localhost:5000/api/auth/settings');
@@ -141,6 +143,14 @@ describe('AuthService', () => {
   });
 
   it('uses the reset and change password endpoints and request shapes', () => {
+    service.forgotPassword(' a@b.test ').subscribe();
+    http.expectOne('http://localhost:5000/api/auth/forgot-password').flush({ message: 'sent' });
+
+    service.verifyPasswordResetCode(' a@b.test ', '123456').subscribe();
+    const verify = http.expectOne('http://localhost:5000/api/auth/verify-password-reset-code');
+    expect(verify.request.body).toEqual({ email: 'a@b.test', code: '123456' });
+    verify.flush({ token: 'grant', expiresAt: '2026-01-01T01:00:00Z' });
+
     service.resetPassword(' admin@example.com ', 'reset-token', 'new-password').subscribe();
     const reset = http.expectOne('http://localhost:5000/api/auth/reset-password');
     expect(reset.request.body).toEqual({
@@ -157,6 +167,21 @@ describe('AuthService', () => {
       newPassword: 'new-password',
     });
     change.flush(null);
+
+    service.acceptInvitation({
+      email: ' staff@example.test ',
+      code: '123456',
+      newPassword: 'new-password',
+      acceptTerms: true,
+    }).subscribe();
+    const accept = http.expectOne('http://localhost:5000/api/auth/accept-invitation');
+    expect(accept.request.body).toEqual({
+      email: 'staff@example.test',
+      code: '123456',
+      newPassword: 'new-password',
+      acceptTerms: true,
+    });
+    accept.flush({ message: 'accepted' });
   });
 
   it('expires only after the configured ten-minute idle boundary', () => {

@@ -4,6 +4,52 @@
   <p>Search customers and staff, manage account status, and help with email verification and password resets.</p>
 </header>
 
+@if (canAssignRoles()) {
+  <article class="panel invitation-panel" aria-labelledby="invite-title">
+    <div class="panel-header">
+      <div>
+        <h2 id="invite-title">Invite staff</h2>
+        <p>Send a one-hour email code. The invitee verifies their email and creates their own password.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      @if (invitationError()) { <p class="alert" role="alert">{{ invitationError() }}</p> }
+      @if (invitationMessage()) { <p class="alert alert-success" role="status">{{ invitationMessage() }}</p> }
+      <form class="invite-form" [formGroup]="invitationForm" (submit)="$event.preventDefault(); inviteStaff()" novalidate>
+        <div class="row">
+          <div class="form-field">
+            <label for="invite-first-name">First name</label>
+            <input id="invite-first-name" type="text" formControlName="firstName" maxlength="50" autocomplete="given-name" />
+          </div>
+          <div class="form-field">
+            <label for="invite-last-name">Last name</label>
+            <input id="invite-last-name" type="text" formControlName="lastName" maxlength="50" autocomplete="family-name" />
+          </div>
+          <div class="form-field">
+            <label for="invite-email">Email</label>
+            <input id="invite-email" type="email" formControlName="email" maxlength="254" autocomplete="email" />
+          </div>
+        </div>
+        <fieldset>
+          <legend>Staff roles</legend>
+          <div class="row">
+            @for (role of assignableRoles(); track role.id) {
+              <label class="checkbox-field">
+                <input type="checkbox" [checked]="invitationRoles().includes(role.name)"
+                  (change)="onInvitationRoleChange(role.name, $event)" />
+                <span>{{ singleRoleLabel(role.name) }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        <button class="btn btn-primary" type="submit" [disabled]="invitationBusy() || !isSuperAdmin()">
+          {{ invitationBusy() ? 'Sending invitation…' : 'Send invitation' }}
+        </button>
+      </form>
+    </div>
+  </article>
+}
+
 <article class="panel">
   <div class="panel-header">
     <form class="search" role="search" (submit)="$event.preventDefault(); load(1)">
@@ -38,6 +84,7 @@
             <td data-label="Email">
               <span class="email">{{ user.email }}
                 @if (!user.emailVerified) { <span class="badge badge-warning">Unverified</span> }
+                @if (user.invitationPending) { <span class="badge badge-warning">Invitation pending</span> }
               </span>
             </td>
             <td data-label="Role">{{ roleLabel(user.roles) }}</td>
@@ -144,6 +191,15 @@
       }
 
       @if (canAssignRoles()) {
+        @if (user.invitationPending) {
+          <section aria-labelledby="invitation-title">
+            <h3 id="invitation-title">Staff invitation</h3>
+            <p class="hint">This account cannot sign in until the invitee verifies their email and sets a password.</p>
+            <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="resendInvitation(user)">
+              Resend invitation code
+            </button>
+          </section>
+        }
         <section aria-labelledby="roles-title">
           <h3 id="roles-title">Roles</h3>
           <p class="hint">Every account is a Customer. Changing roles signs the user out so their new access applies.</p>
