@@ -4,7 +4,6 @@
 form { display: grid; gap: 18px; }
 .field { display: grid; gap: 7px; }
 .field label:not(.checkbox-field) { color: var(--color-heading); font-size: 13px; font-weight: 600; }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 
 .input-wrap { position: relative; display: flex; align-items: center; }
 .input-wrap input {
@@ -22,7 +21,3 @@ form { display: grid; gap: 18px; }
 .password-toggle:hover { background: var(--color-surface-2); }
 .password-toggle svg { width: 18px; fill: var(--color-muted); }
 .field-error { margin: -2px 0 0; }
-
-@media (max-width: 420px) {
-  .field-row { grid-template-columns: 1fr; }
-}
